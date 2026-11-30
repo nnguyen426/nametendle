@@ -20,6 +20,7 @@ interface AnswerFeedback {
 
 type ResultsVisibility = 'pending' | 'open' | 'closed'
 
+const CHALLENGE_NUMBER = 1
 const RESULTS_OPEN_DELAY_MS = 400
 
 const feedbackMessages = {
@@ -160,7 +161,7 @@ function GameScreen({ targetCount }: GameScreenProps) {
     <main className="game-screen">
       <header className="game-header">
         <h1>NameTendle</h1>
-        <span>Daily #1</span>
+        <span>Daily #{CHALLENGE_NUMBER}</span>
       </header>
 
       <section className="game-prompt">
@@ -323,6 +324,7 @@ function GameScreen({ targetCount }: GameScreenProps) {
       {gameResult && (
         <GameResults
           isOpen={resultsVisibility === 'open'}
+          challengeNumber={CHALLENGE_NUMBER}
           status={gameResult.status}
           elapsedTimeMs={gameResult.finishedAt - startedAt}
           normalSplitTimeMs={normalSplitTimeMs}

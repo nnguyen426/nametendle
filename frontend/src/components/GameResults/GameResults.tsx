@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { GameResult, TargetCount } from '../../types/game'
 import { formatElapsedTime } from '../../utils/formatElapsedTime'
+import { formatShareResults } from '../../utils/formatShareResults'
+import { copyToClipboard } from '../../utils/copyToClipboard'
 import { sampleCompletionHistograms } from '../../data/sampleCompletionHistogram'
 import Modal from '../Modal/Modal'
 import CompletionTimeChart from './CompletionTimeChart'
@@ -8,6 +10,7 @@ import './GameResults.css'
 
 interface GameResultsProps {
   isOpen: boolean
+  challengeNumber: number
   status: GameResult['status']
   elapsedTimeMs: number
   normalSplitTimeMs: number | null
@@ -18,8 +21,13 @@ interface GameResultsProps {
 
 type ChartMode = 'normal' | 'hard'
 
+type CopyStatus = 'idle' | 'copying' | 'copied' | 'error'
+
+const COPY_FEEDBACK_DURATION_MS = 2000
+
 function GameResults({
   isOpen,
+  challengeNumber,
   status,
   elapsedTimeMs,
   normalSplitTimeMs,
@@ -38,6 +46,9 @@ function GameResults({
     isHardMode ? 'hard' : 'normal'
   )
 
+  const [copyStatus, setCopyStatus] =
+    useState<CopyStatus>('idle')
+
   const normalCompletionTimeMs = isHardMode
     ? normalSplitTimeMs
     : isCompleted
@@ -53,6 +64,39 @@ function GameResults({
       : hardCompletionTimeMs
 
   const histogram = sampleCompletionHistograms[chartMode]
+
+  useEffect(() => {
+    if (copyStatus !== 'copied') {
+      return
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      setCopyStatus('idle')
+    }, COPY_FEEDBACK_DURATION_MS)
+
+    return () => {
+      window.clearTimeout(timeoutId)
+    }
+  }, [copyStatus])
+
+  async function handleShareResults() {
+    setCopyStatus('copying')
+
+    const shareText = formatShareResults({
+      challengeNumber,
+      targetCount,
+      correctCount,
+      normalCompletionTimeMs,
+      hardCompletionTimeMs
+    })
+
+    try {
+      await copyToClipboard(shareText)
+      setCopyStatus('copied')
+    } catch {
+      setCopyStatus('error')
+    }
+  }
 
   return (
     <Modal
@@ -153,13 +197,37 @@ function GameResults({
           />
         </section>
 
-        <button
-          type="button"
-          className="results-view-button"
-          onClick={onClose}
-        >
-          View answers
-        </button>
+        <div className="results-actions">
+          <button
+            type="button"
+            className="results-share-button"
+            onClick={handleShareResults}
+            disabled={copyStatus === 'copying'}
+          >
+            {copyStatus === 'copying'
+              ? 'Copying...'
+              : 'Share results'}
+          </button>
+
+          <button
+            type="button"
+            className="results-view-button"
+            onClick={onClose}
+          >
+            View answers
+          </button>
+
+          <p
+            className={`results-copy-feedback results-copy-feedback--${copyStatus}`}
+            role="status"
+          >
+            {copyStatus === 'copied'
+              ? 'Copied!'
+              : copyStatus === 'error'
+                ? 'Unable to copy results. Please try again.'
+                : ''}
+          </p>
+        </div>
       </div>
     </Modal>
   )
