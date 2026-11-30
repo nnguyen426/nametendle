@@ -1,14 +1,16 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Answer } from '../types/answer'
+import type { GameResult, TargetCount } from '../types/game'
 import { sampleAnswers } from '../data/sampleAnswers'
 import { validateAnswer } from '../utils/validateAnswer'
 import type { ValidationResult } from '../utils/validateAnswer'
 import GameTimer from './GameTimer'
+import GameResults from './GameResults/GameResults'
 import './GameScreen.css'
 
 interface GameScreenProps {
-  targetCount: 10 | 20
+  targetCount: TargetCount
 }
 
 interface AnswerFeedback {
@@ -16,10 +18,9 @@ interface AnswerFeedback {
   submissionId: number
 }
 
-type GameResult = {
-  status: 'completed' | 'gave-up'
-  finishedAt: number
-}
+type ResultsVisibility = 'pending' | 'open' | 'closed'
+
+const RESULTS_OPEN_DELAY_MS = 400
 
 const feedbackMessages = {
   correct: 'Correct!',
@@ -33,11 +34,49 @@ function GameScreen({ targetCount }: GameScreenProps) {
   const [feedback, setFeedback] = useState<AnswerFeedback | null>(null)
 
   const [startedAt] = useState(() => performance.now())
-  const [gameResult, setGameResult] = useState<GameResult | null>(null)
+
+  const [normalSplitTimeMs, setNormalSplitTimeMs] =
+    useState<number | null>(null)
+
+  const [gameResult, setGameResult] =
+    useState<GameResult | null>(null)
+
+  const [resultsVisibility, setResultsVisibility] =
+    useState<ResultsVisibility>('pending')
 
   const inputRef = useRef<HTMLInputElement>(null)
+  const resultsButtonRef = useRef<HTMLButtonElement>(null)
 
   const isFinished = gameResult !== null
+
+  useEffect(() => {
+    if (!gameResult) {
+      return
+    }
+
+    const prefersReducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches
+
+    const delay =
+      gameResult.status === 'completed' && !prefersReducedMotion
+        ? RESULTS_OPEN_DELAY_MS
+        : 0
+
+    const timeoutId = window.setTimeout(() => {
+      setResultsVisibility('open')
+    }, delay)
+
+    return () => {
+      window.clearTimeout(timeoutId)
+    }
+  }, [gameResult])
+
+  useEffect(() => {
+    if (resultsVisibility === 'closed') {
+      resultsButtonRef.current?.focus()
+    }
+  }, [resultsVisibility])
 
   function clearAnswer() {
     setAnswer('')
@@ -73,6 +112,13 @@ function GameScreen({ targetCount }: GameScreenProps) {
       setAcceptedAnswers(nextAcceptedAnswers)
 
       clearAnswer()
+
+      if (
+        targetCount === 20 &&
+        nextAcceptedAnswers.length === 10
+      ) {
+        setNormalSplitTimeMs(submittedAt - startedAt)
+      }
 
       if (nextAcceptedAnswers.length >= targetCount) {
         setGameResult({
@@ -244,13 +290,25 @@ function GameScreen({ targetCount }: GameScreenProps) {
       </ol>
 
       {gameResult ? (
-        <div
-          className={`game-outcome game-outcome--${gameResult.status}`}
-          role="status"
-        >
-          {gameResult.status === 'completed'
-            ? 'Challenge complete!'
-            : 'Challenge ended.'}
+        <div className="game-outcome">
+          <p
+            className={`game-outcome--${gameResult.status}`}
+            role="status"
+          >
+            {gameResult.status === 'completed'
+              ? 'Challenge complete!'
+              : 'Challenge ended.'}
+          </p>
+
+          <button
+            ref={resultsButtonRef}
+            type="button"
+            className="view-results-button"
+            disabled={resultsVisibility === 'pending'}
+            onClick={() => setResultsVisibility('open')}
+          >
+            View results
+          </button>
         </div>
       ) : (
         <button
@@ -260,6 +318,18 @@ function GameScreen({ targetCount }: GameScreenProps) {
         >
           Give up
         </button>
+      )}
+
+      {gameResult && (
+        <GameResults
+          isOpen={resultsVisibility === 'open'}
+          status={gameResult.status}
+          elapsedTimeMs={gameResult.finishedAt - startedAt}
+          normalSplitTimeMs={normalSplitTimeMs}
+          correctCount={acceptedAnswers.length}
+          targetCount={targetCount}
+          onClose={() => setResultsVisibility('closed')}
+        />
       )}
     </main>
   )

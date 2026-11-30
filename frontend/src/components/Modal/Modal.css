@@ -1,0 +1,100 @@
+.modal-dialog {
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 12px 40px var(--color-shadow);
+  overflow-y: auto;
+}
+
+.modal-dialog[open] {
+  animation: modal-enter var(--duration-normal) ease-out;
+}
+
+.modal-dialog::backdrop {
+  background: var(--color-modal-backdrop);
+  backdrop-filter: blur(2px);
+  animation: backdrop-enter var(--duration-normal) ease-out;
+}
+
+.modal-content {
+  position: relative;
+  padding: 28px 24px 24px;
+}
+
+.modal-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.modal-title {
+  font-size: 26px;
+  margin: 0;
+}
+
+.modal-close-button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 26px;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--easing-standard);
+}
+
+.modal-close-button:hover {
+  background: var(--color-surface-muted);
+}
+
+.modal-close-button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@keyframes modal-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes backdrop-enter {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-dialog[open],
+  .modal-dialog::backdrop {
+    animation: none;
+  }
+
+  .modal-close-button {
+    transition: none;
+  }
+}

@@ -222,6 +222,8 @@
 
 .answer-list.two-columns {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(10, auto);
+  grid-auto-flow: column;
 }
 
 .answer-slot {
@@ -299,6 +301,10 @@
 .game-outcome {
   margin-top: 16px;
   text-align: center;
+}
+
+.game-outcome p {
+  margin: 0 0 12px;
   font-size: 18px;
   font-weight: 600;
 }
@@ -311,6 +317,27 @@
   color: var(--color-text-muted);
 }
 
+.view-results-button {
+  padding: 10px 24px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--easing-standard);
+}
+
+.view-results-button:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.view-results-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Accessibility */
 
 @media (prefers-reduced-motion: reduce) {
@@ -321,7 +348,8 @@
 
   .progress-fill,
   .submit-button,
-  .answer-input-container {
+  .answer-input-container,
+  .view-results-button {
     transition: none;
   }
 

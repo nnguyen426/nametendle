@@ -1,7 +1,10 @@
 :root {
-  /* Backgrounds */
+    /* Backgrounds */
   --color-background: #f8faf9;
   --color-surface: #ffffff;
+  --color-surface-muted: #f0f3f1;
+  --color-modal-backdrop: #17251c80;
+  --color-shadow: #00000020;
 
   /* Text */
   --color-text: #222222;
@@ -19,14 +22,19 @@
   --color-on-primary: #ffffff;
   --color-focus-ring: #42743e40;
 
-  /* Feedback */
+    /* Feedback */
   --color-success: #42743e;
+  --color-success-subtle: #e8f1e5;
   --color-on-success: #ffffff;
   --color-error: #b91c1c;
   --color-warning: #946200;
 
-  /* Progress */
+    /* Progress */
   --color-progress-track: #e3e8e4;
+
+  /* Charts */
+  --color-chart-bar: #aab7ad;
+  --color-chart-highlight: var(--color-primary);
 
   /* Border radii */
   --radius-sm: 6px;

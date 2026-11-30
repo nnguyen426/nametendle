@@ -1,0 +1,80 @@
+.completion-chart {
+  margin: 0 0 24px;
+}
+
+.completion-chart-preview {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.completion-chart-columns {
+  display: flex;
+  gap: 4px;
+  height: 120px;
+  margin: 24px 16px 28px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.completion-chart-column {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  flex: 1;
+  min-width: 0;
+}
+
+.completion-chart-bar {
+  position: relative;
+  width: 100%;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--color-chart-bar);
+}
+
+.completion-chart-bar--highlighted {
+  background: var(--color-chart-highlight);
+}
+
+.completion-chart-player-marker {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--color-chart-highlight);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.completion-chart-axis-label {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.completion-chart-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.completion-chart-legend-marker {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 2px;
+  background: var(--color-chart-highlight);
+}
+
+.completion-chart-note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
