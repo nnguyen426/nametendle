@@ -15,11 +15,13 @@
 
   /* Primary accent */
   --color-primary: #42743e;
+  --color-primary-hover: #365f33;
   --color-on-primary: #ffffff;
   --color-focus-ring: #42743e40;
 
   /* Feedback */
   --color-success: #42743e;
+  --color-on-success: #ffffff;
   --color-error: #b91c1c;
   --color-warning: #946200;
 
@@ -31,4 +33,10 @@
   --radius-md: 10px;
   --radius-lg: 16px;
   --radius-full: 9999px;
+
+  /* Motion */
+  --duration-fast: 150ms;
+  --duration-normal: 250ms;
+  --duration-slow: 400ms;
+  --easing-standard: ease-in-out;
 }
