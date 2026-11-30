@@ -294,6 +294,23 @@
   cursor: pointer;
 }
 
+/* Game outcome */
+
+.game-outcome {
+  margin-top: 16px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.game-outcome--completed {
+  color: var(--color-success);
+}
+
+.game-outcome--gave-up {
+  color: var(--color-text-muted);
+}
+
 /* Accessibility */
 
 @media (prefers-reduced-motion: reduce) {

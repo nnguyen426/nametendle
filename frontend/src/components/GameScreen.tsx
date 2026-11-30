@@ -16,6 +16,11 @@ interface AnswerFeedback {
   submissionId: number
 }
 
+type GameResult = {
+  status: 'completed' | 'gave-up'
+  finishedAt: number
+}
+
 const feedbackMessages = {
   correct: 'Correct!',
   incorrect: 'Answer not accepted.',
@@ -27,9 +32,12 @@ function GameScreen({ targetCount }: GameScreenProps) {
   const [acceptedAnswers, setAcceptedAnswers] = useState<Answer[]>([])
   const [feedback, setFeedback] = useState<AnswerFeedback | null>(null)
 
+  const [startedAt] = useState(() => performance.now())
+  const [gameResult, setGameResult] = useState<GameResult | null>(null)
+
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const isComplete = acceptedAnswers.length >= targetCount
+  const isFinished = gameResult !== null
 
   function clearAnswer() {
     setAnswer('')
@@ -39,9 +47,11 @@ function GameScreen({ targetCount }: GameScreenProps) {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (!answer.trim() || isComplete) {
+    if (!answer.trim() || isFinished) {
       return
     }
+
+    const submittedAt = performance.now()
 
     const result = validateAnswer(
       answer,
@@ -55,17 +65,49 @@ function GameScreen({ targetCount }: GameScreenProps) {
     }))
 
     if (result.status === 'correct') {
-      setAcceptedAnswers((previous) => [
-        ...previous,
+      const nextAcceptedAnswers = [
+        ...acceptedAnswers,
         result.answer
-      ])
+      ]
+
+      setAcceptedAnswers(nextAcceptedAnswers)
 
       clearAnswer()
+
+      if (nextAcceptedAnswers.length >= targetCount) {
+        setGameResult({
+          status: 'completed',
+          finishedAt: submittedAt
+        })
+      }
     } else if (result.status === 'duplicate') {
       clearAnswer()
     } else {
       inputRef.current?.focus()
     }
+  }
+
+  function handleGiveUp() {
+    if (isFinished) {
+      return
+    }
+
+    const confirmed = window.confirm(
+      'Are you sure you want to give up?'
+    )
+
+    if (!confirmed) {
+      inputRef.current?.focus()
+      return
+    }
+
+    setGameResult({
+      status: 'gave-up',
+      finishedAt: performance.now()
+    })
+
+    setAnswer('')
+    setFeedback(null)
   }
 
   return (
@@ -80,7 +122,10 @@ function GameScreen({ targetCount }: GameScreenProps) {
         <h2>Fast food chains that serve burgers</h2>
       </section>
 
-      <GameTimer />
+      <GameTimer
+        startedAt={startedAt}
+        finishedAt={gameResult?.finishedAt ?? null}
+      />
 
       <form
         className="answer-form"
@@ -97,7 +142,7 @@ function GameScreen({ targetCount }: GameScreenProps) {
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
-            disabled={isComplete}
+            disabled={isFinished}
             autoFocus
           />
 
@@ -105,7 +150,7 @@ function GameScreen({ targetCount }: GameScreenProps) {
             type="button"
             className="clear-button"
             onClick={clearAnswer}
-            disabled={!answer || isComplete}
+            disabled={!answer || isFinished}
             aria-label="Clear answer"
           >
             ×
@@ -115,7 +160,7 @@ function GameScreen({ targetCount }: GameScreenProps) {
         <button
           type="submit"
           className="submit-button"
-          disabled={!answer.trim() || isComplete}
+          disabled={!answer.trim() || isFinished}
         >
           Submit
         </button>
@@ -198,9 +243,24 @@ function GameScreen({ targetCount }: GameScreenProps) {
         })}
       </ol>
 
-      <button type="button" className="give-up-button">
-        Give up
-      </button>
+      {gameResult ? (
+        <div
+          className={`game-outcome game-outcome--${gameResult.status}`}
+          role="status"
+        >
+          {gameResult.status === 'completed'
+            ? 'Challenge complete!'
+            : 'Challenge ended.'}
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="give-up-button"
+          onClick={handleGiveUp}
+        >
+          Give up
+        </button>
+      )}
     </main>
   )
 }
