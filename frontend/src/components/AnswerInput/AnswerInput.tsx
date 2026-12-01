@@ -54,7 +54,7 @@ function AnswerInput({
 
       <button
         type="submit"
-        className="submit-button"
+        className="button button--primary button--pressable submit-button"
         disabled={!value.trim() || disabled}
       >
         Submit

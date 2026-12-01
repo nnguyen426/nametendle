@@ -74,25 +74,10 @@
   color: var(--color-text-muted);
 }
 
-.view-results-button {
+.button.view-results-button {
   padding: 10px 24px;
   border: none;
-  border-radius: var(--radius-md);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
   font-weight: 500;
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--easing-standard);
-}
-
-.view-results-button:hover:not(:disabled) {
-  background: var(--color-primary-hover);
-}
-
-.view-results-button:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 /* Accessibility */
@@ -100,9 +85,5 @@
 @media (prefers-reduced-motion: reduce) {
   .game-screen {
     animation: none;
-  }
-
-  .view-results-button {
-    transition: none;
   }
 }

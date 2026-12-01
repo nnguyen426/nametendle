@@ -104,7 +104,7 @@ function HomeScreen({
       >
         <button
           type="button"
-          className="home-start-button"
+          className="button button--primary button--full-width button--pressable home-start-button"
           onClick={onStart}
         >
           {isHardMode ? 'Start Hard Mode' : 'Start Game'}

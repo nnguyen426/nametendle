@@ -1,0 +1,71 @@
+/* Base button */
+
+.button {
+  padding: 12px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: var(--button-focus-offset, 2px);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Button variants */
+
+.button--primary {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.button--primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.button--secondary,
+.button--danger {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
+.button--secondary {
+  color: var(--color-text);
+}
+
+.button--danger {
+  color: var(--color-error);
+}
+
+.button--secondary:hover:not(:disabled),
+.button--danger:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+}
+
+/* Button modifiers */
+
+.button--full-width {
+  width: 100%;
+}
+
+/* Motion */
+
+@media (prefers-reduced-motion: no-preference) {
+  .button {
+    transition:
+      background-color var(--button-color-duration, var(--duration-fast)) var(--easing-standard),
+      color var(--button-color-duration, var(--duration-fast)) var(--easing-standard),
+      opacity var(--duration-fast) var(--easing-standard),
+      transform var(--duration-fast) var(--easing-standard);
+  }
+
+  .button--pressable:active:not(:disabled) {
+    transform: scale(var(--button-press-scale, 0.98));
+  }
+}

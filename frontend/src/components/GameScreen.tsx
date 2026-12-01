@@ -199,7 +199,7 @@ function GameScreen({
           <button
             ref={resultsButtonRef}
             type="button"
-            className="view-results-button"
+            className="button button--primary view-results-button"
             disabled={resultsVisibility === 'pending'}
             onClick={() => setResultsVisibility('open')}
           >

@@ -1,4 +1,7 @@
-import { formatElapsedTime } from '../../utils/formatElapsedTime'
+import {
+  createHistogramBuckets,
+  getHistogramBucketIndex
+} from '../../utils/histogram'
 import './CompletionTimeChart.css'
 
 interface CompletionTimeChartProps {
@@ -8,55 +11,39 @@ interface CompletionTimeChartProps {
   isPreview?: boolean
 }
 
-function formatBucketTime(milliseconds: number): string {
-  return formatElapsedTime(milliseconds).slice(0, -3)
-}
-
 function CompletionTimeChart({
   counts,
   bucketSizeMs,
   elapsedTimeMs,
   isPreview = false
 }: CompletionTimeChartProps) {
-  if (counts.length === 0) {
-    return null
-  }
+  const buckets = createHistogramBuckets(
+    counts,
+    bucketSizeMs
+  )
 
-  const maxCount = Math.max(1, ...counts)
-  const lastBucketIndex = counts.length - 1
-
-  const playerBucketIndex =
-    elapsedTimeMs === null
-      ? null
-      : Math.min(
-          Math.floor(elapsedTimeMs / bucketSizeMs),
-          lastBucketIndex
-        )
-
-  const labelIndexes = [
-    0,
-    Math.round(lastBucketIndex / 3),
-    Math.round((lastBucketIndex * 2) / 3),
-    lastBucketIndex
-  ]
-
-  function getBucketLabel(index: number): string {
-    const lowerBound = index * bucketSizeMs
-    const upperBound = lowerBound + bucketSizeMs
-
-    if (index === lastBucketIndex) {
-      return `${formatBucketTime(lowerBound)}+`
-    }
-
+  if (buckets === null) {
     return (
-      `${formatBucketTime(lowerBound)}–` +
-      formatBucketTime(upperBound)
+      <p className="completion-chart-note">
+        Completion time comparison is unavailable.
+      </p>
     )
   }
 
-  const chartDescription = counts
-    .map((count, index) =>
-      `${getBucketLabel(index)}: ${count} players`
+  const playerBucketIndex = getHistogramBucketIndex(
+    elapsedTimeMs,
+    bucketSizeMs,
+    buckets.length
+  )
+
+  const playerBucket =
+    playerBucketIndex === null
+      ? null
+      : buckets[playerBucketIndex]
+
+  const chartDescription = buckets
+    .map((bucket) =>
+      `${bucket.label}: ${bucket.count} players`
     )
     .join('; ')
 
@@ -76,15 +63,15 @@ function CompletionTimeChart({
         role="img"
         aria-label={chartDescription}
       >
-        {counts.map((count, index) => {
-          const isPlayerBucket = index === playerBucketIndex
-          const heightPercentage = (count / maxCount) * 100
+        {buckets.map((bucket) => {
+          const isPlayerBucket =
+            bucket.index === playerBucketIndex
 
           return (
             <div
               className="completion-chart-column"
-              key={index}
-              title={`${getBucketLabel(index)}: ${count} players`}
+              key={bucket.index}
+              title={`${bucket.label}: ${bucket.count} players`}
             >
               <div
                 className={`completion-chart-bar ${
@@ -92,7 +79,9 @@ function CompletionTimeChart({
                     ? 'completion-chart-bar--highlighted'
                     : ''
                 }`}
-                style={{ height: `${heightPercentage}%` }}
+                style={{
+                  height: `${bucket.heightPercentage}%`
+                }}
               >
                 {isPlayerBucket && (
                   <span className="completion-chart-player-marker">
@@ -101,10 +90,9 @@ function CompletionTimeChart({
                 )}
               </div>
 
-              {labelIndexes.includes(index) && (
+              {bucket.axisLabel !== null && (
                 <span className="completion-chart-axis-label">
-                  {formatBucketTime(index * bucketSizeMs)}
-                  {index === lastBucketIndex ? '+' : ''}
+                  {bucket.axisLabel}
                 </span>
               )}
             </div>
@@ -112,7 +100,7 @@ function CompletionTimeChart({
         })}
       </div>
 
-      {playerBucketIndex !== null ? (
+      {playerBucket ? (
         <div className="completion-chart-legend">
           <span
             className="completion-chart-legend-marker"
@@ -120,12 +108,14 @@ function CompletionTimeChart({
           />
 
           <span>
-            Your interval: {getBucketLabel(playerBucketIndex)}
+            Your interval: {playerBucket.label}
           </span>
         </div>
       ) : (
         <p className="completion-chart-note">
-          Only completed games are included in the comparison.
+          {elapsedTimeMs === null
+            ? 'Only completed games are included in the comparison.'
+            : 'Your completion time is unavailable.'}
         </p>
       )}
     </figure>

@@ -30,7 +30,7 @@ function GiveUpConfirmation({
         <div className="give-up-confirmation-actions">
           <button
             type="button"
-            className="give-up-cancel-button"
+            className="button button--primary button--full-width button--pressable"
             onClick={onCancel}
           >
             Keep playing
@@ -38,7 +38,7 @@ function GiveUpConfirmation({
 
           <button
             type="button"
-            className="give-up-confirm-button"
+            className="button button--danger button--full-width button--pressable"
             onClick={onConfirm}
           >
             Give up

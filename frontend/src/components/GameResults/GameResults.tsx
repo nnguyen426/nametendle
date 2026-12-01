@@ -188,7 +188,7 @@ function GameResults({
         <div className="results-actions">
           <button
             type="button"
-            className="results-share-button"
+            className="button button--primary button--full-width button--pressable"
             onClick={handleShareResults}
             disabled={copyStatus === 'copying'}
           >
@@ -199,7 +199,7 @@ function GameResults({
 
           <button
             type="button"
-            className="results-view-button"
+            className="button button--secondary button--full-width button--pressable"
             onClick={onClose}
           >
             View answers

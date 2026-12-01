@@ -1,4 +1,9 @@
-import { useEffect, useId, useRef } from 'react'
+import {
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef
+} from 'react'
 import type { ReactNode } from 'react'
 import './Modal.css'
 
@@ -11,6 +16,11 @@ interface ModalProps {
   onAfterClose?: () => void
 }
 
+const EXIT_ANIMATION_NAMES = new Set([
+  'modal-exit',
+  'backdrop-exit'
+])
+
 function Modal({
   isOpen,
   title,
@@ -22,15 +32,21 @@ function Modal({
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
-  useEffect(() => {
+  const notifyAfterClose = useEffectEvent(() => {
+    onAfterClose?.()
+  })
+
+  useLayoutEffect(() => {
     const dialog = dialogRef.current
 
     return () => {
-      dialog?.close()
+      if (dialog?.open) {
+        dialog.close()
+      }
     }
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = dialogRef.current
 
     if (!dialog) {
@@ -38,8 +54,6 @@ function Modal({
     }
 
     if (isOpen) {
-      dialog.removeAttribute('data-closing')
-
       if (!dialog.open) {
         dialog.showModal()
       }
@@ -51,21 +65,25 @@ function Modal({
       return
     }
 
-    dialog.setAttribute('data-closing', '')
-
     let cancelled = false
 
-    const animations = dialog.getAnimations()
+    const exitAnimations = dialog
+      .getAnimations({ subtree: true })
+      .filter(
+        (animation) =>
+          animation instanceof CSSAnimation &&
+          EXIT_ANIMATION_NAMES.has(animation.animationName)
+      )
 
     void Promise.allSettled(
-      animations.map((animation) => animation.finished)
+      exitAnimations.map((animation) => animation.finished)
     ).then(() => {
-      if (cancelled) {
+      if (cancelled || !dialog.open) {
         return
       }
 
       dialog.close()
-      dialog.removeAttribute('data-closing')
+      notifyAfterClose()
     })
 
     return () => {
@@ -73,38 +91,37 @@ function Modal({
     }
   }, [isOpen])
 
+  function handleCloseRequest() {
+    if (isOpen) {
+      onClose()
+    }
+  }
+
   return (
     <dialog
       ref={dialogRef}
       className="modal-dialog"
       aria-labelledby={titleId}
-      onClose={() => {
-        if (!isOpen && !dialogRef.current?.open) {
-          onAfterClose?.()
-        }
-      }}
+      data-closing={isOpen ? undefined : ''}
       onCancel={(event) => {
         event.preventDefault()
-
-        if (isOpen) {
-          onClose()
-        }
+        handleCloseRequest()
       }}
       onClick={(event) => {
-        if (
-          isOpen &&
-          event.target === event.currentTarget
-        ) {
-          onClose()
+        if (event.target === event.currentTarget) {
+          handleCloseRequest()
         }
       }}
     >
-      <div className="modal-content">
+      <div
+        className="modal-content"
+        inert={!isOpen}
+      >
         <button
           type="button"
           className="modal-close-button"
           aria-label="Close dialog"
-          onClick={onClose}
+          onClick={handleCloseRequest}
         >
           ×
         </button>
