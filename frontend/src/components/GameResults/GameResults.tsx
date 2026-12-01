@@ -17,6 +17,7 @@ interface GameResultsProps {
   correctCount: number
   targetCount: TargetCount
   onClose: () => void
+  onAfterClose: () => void
 }
 
 type ChartMode = 'normal' | 'hard'
@@ -33,7 +34,8 @@ function GameResults({
   normalSplitTimeMs,
   correctCount,
   targetCount,
-  onClose
+  onClose,
+  onAfterClose
 }: GameResultsProps) {
   const isCompleted = status === 'completed'
   const isHardMode = targetCount === 20
@@ -113,6 +115,7 @@ function GameResults({
         ) : undefined
       }
       onClose={onClose}
+      onAfterClose={onAfterClose}
     >
       <div className="game-results">
         <p className="results-description">

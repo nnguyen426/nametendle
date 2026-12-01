@@ -45,6 +45,7 @@
   --radius-full: 9999px;
 
   /* Motion */
+  --duration-screen-enter: 150ms;
   --duration-fast: 150ms;
   --duration-normal: 250ms;
   --duration-slow: 400ms;

@@ -78,12 +78,6 @@ function GameScreen({
     }
   }, [gameResult])
 
-  useEffect(() => {
-    if (resultsVisibility === 'closed') {
-      resultsButtonRef.current?.focus()
-    }
-  }, [resultsVisibility])
-
   function clearAnswer() {
     setAnswer('')
     inputRef.current?.focus()
@@ -216,7 +210,7 @@ function GameScreen({
       </form>
 
       <div className="answer-feedback" aria-live="polite">
-        {feedback && (
+        {!isFinished && feedback && (
           <span
             key={feedback.submissionId}
             className={`feedback-message feedback-message--${feedback.status}`}
@@ -333,6 +327,7 @@ function GameScreen({
           correctCount={acceptedAnswers.length}
           targetCount={targetCount}
           onClose={() => setResultsVisibility('closed')}
+          onAfterClose={() => resultsButtonRef.current?.focus()}
         />
       )}
     </main>

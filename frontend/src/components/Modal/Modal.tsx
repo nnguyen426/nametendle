@@ -8,6 +8,7 @@ interface ModalProps {
   headingIcon?: ReactNode
   children: ReactNode
   onClose: () => void
+  onAfterClose?: () => void
 }
 
 function Modal({
@@ -15,7 +16,8 @@ function Modal({
   title,
   headingIcon,
   children,
-  onClose
+  onClose,
+  onAfterClose
 }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -23,14 +25,51 @@ function Modal({
   useEffect(() => {
     const dialog = dialogRef.current
 
-    if (!dialog || !isOpen) {
+    return () => {
+      dialog?.close()
+    }
+  }, [])
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+
+    if (!dialog) {
       return
     }
 
-    dialog.showModal()
+    if (isOpen) {
+      dialog.removeAttribute('data-closing')
+
+      if (!dialog.open) {
+        dialog.showModal()
+      }
+
+      return
+    }
+
+    if (!dialog.open) {
+      return
+    }
+
+    dialog.setAttribute('data-closing', '')
+
+    let cancelled = false
+
+    const animations = dialog.getAnimations()
+
+    void Promise.allSettled(
+      animations.map((animation) => animation.finished)
+    ).then(() => {
+      if (cancelled) {
+        return
+      }
+
+      dialog.close()
+      dialog.removeAttribute('data-closing')
+    })
 
     return () => {
-      dialog.close()
+      cancelled = true
     }
   }, [isOpen])
 
@@ -39,12 +78,23 @@ function Modal({
       ref={dialogRef}
       className="modal-dialog"
       aria-labelledby={titleId}
+      onClose={() => {
+        if (!isOpen && !dialogRef.current?.open) {
+          onAfterClose?.()
+        }
+      }}
       onCancel={(event) => {
         event.preventDefault()
-        onClose()
+
+        if (isOpen) {
+          onClose()
+        }
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) {
+        if (
+          isOpen &&
+          event.target === event.currentTarget
+        ) {
           onClose()
         }
       }}

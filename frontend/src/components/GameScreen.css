@@ -1,3 +1,21 @@
+/* Screen entrance */
+
+.game-screen {
+  animation: game-screen-enter var(--duration-screen-enter) ease-out;
+}
+
+@keyframes game-screen-enter {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* Prompt */
 
 .game-prompt {
@@ -319,6 +337,7 @@
 /* Accessibility */
 
 @media (prefers-reduced-motion: reduce) {
+  .game-screen,
   .feedback-message,
   .answer-slot--filled {
     animation: none;
