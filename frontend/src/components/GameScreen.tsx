@@ -1,25 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
-import type { Answer } from '../types/answer'
-import type { GameResult, TargetCount } from '../types/game'
+import type { Challenge } from '../types/challenge'
+import type { TargetCount } from '../types/game'
 import { sampleAnswers } from '../data/sampleAnswers'
-import { validateAnswer } from '../utils/validateAnswer'
-import type { ValidationResult } from '../utils/validateAnswer'
+import { useGameSession } from '../hooks/useGameSession'
+import AnswerInput from './AnswerInput/AnswerInput'
+import AnswerFeedback from './AnswerFeedback/AnswerFeedback'
+import type { AnswerFeedbackData } from './AnswerFeedback/AnswerFeedback'
+import GameProgress from './GameProgress/GameProgress'
+import AnswerList from './AnswerList/AnswerList'
 import GameTimer from './GameTimer'
 import GameResults from './GameResults/GameResults'
 import GiveUpConfirmation from './GiveUpConfirmation/GiveUpConfirmation'
 import './GameScreen.css'
 
 interface GameScreenProps {
-  challengeNumber: number
+  challenge: Challenge
   targetCount: TargetCount
   hideTimer: boolean
   startedAt: number
-}
-
-interface AnswerFeedback {
-  status: ValidationResult['status']
-  submissionId: number
 }
 
 type ResultsVisibility = 'pending' | 'open' | 'closed'
@@ -27,27 +25,29 @@ type GiveUpVisibility = 'closed' | 'open' | 'closing'
 
 const RESULTS_OPEN_DELAY_MS = 400
 
-const feedbackMessages = {
-  correct: 'Correct!',
-  incorrect: 'Answer not accepted.',
-  duplicate: 'Already submitted!'
-}
-
 function GameScreen({
-  challengeNumber,
+  challenge,
   targetCount,
   hideTimer,
   startedAt
 }: GameScreenProps) {
+  const {
+    acceptedAnswers,
+    gameResult,
+    isFinished,
+    submitAnswer,
+    giveUp
+  } = useGameSession({
+    challengeNumber: challenge.number,
+    targetCount,
+    startedAt,
+    validAnswers: sampleAnswers
+  })
+
   const [answer, setAnswer] = useState('')
-  const [acceptedAnswers, setAcceptedAnswers] = useState<Answer[]>([])
-  const [feedback, setFeedback] = useState<AnswerFeedback | null>(null)
 
-  const [normalSplitTimeMs, setNormalSplitTimeMs] =
-    useState<number | null>(null)
-
-  const [gameResult, setGameResult] =
-    useState<GameResult | null>(null)
+  const [feedback, setFeedback] =
+    useState<AnswerFeedbackData | null>(null)
 
   const [resultsVisibility, setResultsVisibility] =
     useState<ResultsVisibility>('pending')
@@ -57,8 +57,6 @@ function GameScreen({
 
   const inputRef = useRef<HTMLInputElement>(null)
   const resultsButtonRef = useRef<HTMLButtonElement>(null)
-
-  const isFinished = gameResult !== null
 
   useEffect(() => {
     if (!gameResult || giveUpVisibility !== 'closed') {
@@ -88,50 +86,22 @@ function GameScreen({
     inputRef.current?.focus()
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  function handleSubmit() {
+    const result = submitAnswer(answer)
 
-    if (!answer.trim() || isFinished) {
+    if (result === null) {
       return
     }
-
-    const submittedAt = performance.now()
-
-    const result = validateAnswer(
-      answer,
-      sampleAnswers,
-      acceptedAnswers
-    )
 
     setFeedback((previous) => ({
       status: result.status,
       submissionId: (previous?.submissionId ?? 0) + 1
     }))
 
-    if (result.status === 'correct') {
-      const nextAcceptedAnswers = [
-        ...acceptedAnswers,
-        result.answer
-      ]
-
-      setAcceptedAnswers(nextAcceptedAnswers)
-
-      clearAnswer()
-
-      if (
-        targetCount === 20 &&
-        nextAcceptedAnswers.length === 10
-      ) {
-        setNormalSplitTimeMs(submittedAt - startedAt)
-      }
-
-      if (nextAcceptedAnswers.length >= targetCount) {
-        setGameResult({
-          status: 'completed',
-          finishedAt: submittedAt
-        })
-      }
-    } else if (result.status === 'duplicate') {
+    if (
+      result.status === 'correct' ||
+      result.status === 'duplicate'
+    ) {
       clearAnswer()
     } else {
       inputRef.current?.focus()
@@ -159,10 +129,7 @@ function GameScreen({
       return
     }
 
-    setGameResult({
-      status: 'gave-up',
-      finishedAt: performance.now()
-    })
+    giveUp()
 
     setAnswer('')
     setFeedback(null)
@@ -185,7 +152,7 @@ function GameScreen({
     <main className="game-screen">
       <section className="game-prompt">
         <p className="prompt-label">Name {targetCount}</p>
-        <h2>Fast food chains that serve burgers</h2>
+        <h2>{challenge.prompt}</h2>
       </section>
 
       {!hideTimer && (
@@ -195,121 +162,28 @@ function GameScreen({
         />
       )}
 
-      <form
-        className="answer-form"
+      <AnswerInput
+        value={answer}
+        disabled={isFinished}
+        inputRef={inputRef}
+        onChange={setAnswer}
+        onClear={clearAnswer}
         onSubmit={handleSubmit}
-      >
-        <div className="answer-input-container">
-          <input
-            ref={inputRef}
-            type="text"
-            value={answer}
-            onChange={(event) => setAnswer(event.target.value)}
-            placeholder="Enter an answer..."
-            aria-label="Your answer"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            disabled={isFinished}
-            autoFocus
-          />
+      />
 
-          <button
-            type="button"
-            className="clear-button"
-            onClick={clearAnswer}
-            disabled={!answer || isFinished}
-            aria-label="Clear answer"
-          >
-            ×
-          </button>
-        </div>
+      <AnswerFeedback
+        feedback={isFinished ? null : feedback}
+      />
 
-        <button
-          type="submit"
-          className="submit-button"
-          disabled={!answer.trim() || isFinished}
-        >
-          Submit
-        </button>
-      </form>
+      <GameProgress
+        correctCount={acceptedAnswers.length}
+        targetCount={targetCount}
+      />
 
-      <div className="answer-feedback" aria-live="polite">
-        {!isFinished && feedback && (
-          <span
-            key={feedback.submissionId}
-            className={`feedback-message feedback-message--${feedback.status}`}
-          >
-            {feedbackMessages[feedback.status]}
-          </span>
-        )}
-      </div>
-
-      <section className="game-progress">
-        <div className="progress-label">
-          <span>Progress</span>
-          <span>
-            {acceptedAnswers.length} / {targetCount}
-          </span>
-        </div>
-
-        <div
-          className="progress-track"
-          role="progressbar"
-          aria-label="Game progress"
-          aria-valuemin={0}
-          aria-valuemax={targetCount}
-          aria-valuenow={acceptedAnswers.length}
-          aria-valuetext={`${acceptedAnswers.length} of ${targetCount} answers`}
-        >
-          <div
-            className="progress-fill"
-            style={{
-              transform: `scaleX(${acceptedAnswers.length / targetCount})`
-            }}
-          />
-        </div>
-      </section>
-
-      <ol
-        className={`answer-list ${
-          targetCount === 20 ? 'two-columns' : ''
-        }`}
-      >
-        {Array.from({ length: targetCount }, (_, index) => {
-          const acceptedAnswer = acceptedAnswers[index]
-
-          return (
-            <li
-              className={`answer-slot ${
-                acceptedAnswer ? 'answer-slot--filled' : ''
-              }`}
-              key={index}
-            >
-              <span className="answer-number">
-                {index + 1}.
-              </span>
-
-              {acceptedAnswer ? (
-                <>
-                  <span className="answer-value">
-                    {acceptedAnswer.name}
-                  </span>
-
-                  <span
-                    className="answer-checkmark"
-                    aria-hidden="true"
-                  >
-                    ✓
-                  </span>
-                </>
-              ) : (
-                <span className="answer-placeholder">—</span>
-              )}
-            </li>
-          )
-        })}
-      </ol>
+      <AnswerList
+        acceptedAnswers={acceptedAnswers}
+        targetCount={targetCount}
+      />
 
       {gameResult ? (
         <div className="game-outcome">
@@ -352,12 +226,7 @@ function GameScreen({
       {gameResult && (
         <GameResults
           isOpen={resultsVisibility === 'open'}
-          challengeNumber={challengeNumber}
-          status={gameResult.status}
-          elapsedTimeMs={gameResult.finishedAt - startedAt}
-          normalSplitTimeMs={normalSplitTimeMs}
-          correctCount={acceptedAnswers.length}
-          targetCount={targetCount}
+          result={gameResult}
           onClose={() => setResultsVisibility('closed')}
           onAfterClose={() => resultsButtonRef.current?.focus()}
         />

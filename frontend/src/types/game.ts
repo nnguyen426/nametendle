@@ -1,3 +1,5 @@
+import type { Answer } from './answer'
+
 export type TargetCount = 10 | 20
 
 export interface GameSettings {
@@ -6,7 +8,13 @@ export interface GameSettings {
   darkMode: boolean
 }
 
-export type GameResult = {
-  status: 'completed' | 'gave-up'
-  finishedAt: number
+export interface GameResult {
+  readonly challengeNumber: number
+  readonly targetCount: TargetCount
+  readonly status: 'completed' | 'gave-up'
+  readonly acceptedAnswers: readonly Answer[]
+  readonly finishedAt: number
+  readonly elapsedTimeMs: number
+  readonly normalCompletionTimeMs: number | null
+  readonly hardCompletionTimeMs: number | null
 }

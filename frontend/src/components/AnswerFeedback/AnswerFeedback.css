@@ -1,0 +1,62 @@
+.answer-feedback {
+  min-height: 24px;
+  margin: 4px 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.feedback-message {
+  display: inline-block;
+}
+
+.feedback-message--correct {
+  color: var(--color-success);
+  animation: feedback-appear var(--duration-fast) ease-out;
+}
+
+.feedback-message--incorrect {
+  color: var(--color-error);
+  animation: feedback-shake var(--duration-normal) ease-in-out;
+}
+
+.feedback-message--duplicate {
+  color: var(--color-warning);
+  animation: feedback-appear var(--duration-fast) ease-out;
+}
+
+@keyframes feedback-appear {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes feedback-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  25% {
+    transform: translateX(-4px);
+  }
+
+  50% {
+    transform: translateX(4px);
+  }
+
+  75% {
+    transform: translateX(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feedback-message {
+    animation: none;
+  }
+}

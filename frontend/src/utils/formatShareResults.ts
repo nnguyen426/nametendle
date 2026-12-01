@@ -1,13 +1,5 @@
-import type { TargetCount } from '../types/game'
+import type { GameResult } from '../types/game'
 import { formatElapsedTime } from './formatElapsedTime'
-
-interface ShareResultsData {
-  challengeNumber: number
-  targetCount: TargetCount
-  correctCount: number
-  normalCompletionTimeMs: number | null
-  hardCompletionTimeMs: number | null
-}
 
 function formatCompletionTime(timeMs: number | null): string {
   return timeMs === null
@@ -18,11 +10,13 @@ function formatCompletionTime(timeMs: number | null): string {
 export function formatShareResults({
   challengeNumber,
   targetCount,
-  correctCount,
+  acceptedAnswers,
+  status,
   normalCompletionTimeMs,
   hardCompletionTimeMs
-}: ShareResultsData): string {
-  const isCompleted = correctCount === targetCount
+}: GameResult): string {
+  const correctCount = acceptedAnswers.length
+  const isCompleted = status === 'completed'
 
   const outcomeIcon = isCompleted
     ? '✅'

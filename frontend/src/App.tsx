@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from 'react'
 import type { GameSettings } from './types/game'
+import { sampleChallenge } from './data/sampleChallenge'
 import GameHeader from './components/GameHeader/GameHeader'
 import HomeScreen from './components/HomeScreen/HomeScreen'
 import GameScreen from './components/GameScreen'
@@ -9,8 +10,6 @@ interface GameSession {
   settings: GameSettings
   startedAt: number
 }
-
-const CHALLENGE_NUMBER = 1
 
 const DEFAULT_SETTINGS: GameSettings = {
   targetCount: 10,
@@ -39,7 +38,7 @@ function App() {
 
   return (
     <div className="app-shell">
-      <GameHeader challengeNumber={CHALLENGE_NUMBER} />
+      <GameHeader challengeNumber={sampleChallenge.number} />
 
       {session === null ? (
         <HomeScreen
@@ -49,7 +48,7 @@ function App() {
         />
       ) : (
         <GameScreen
-          challengeNumber={CHALLENGE_NUMBER}
+          challenge={sampleChallenge}
           targetCount={session.settings.targetCount}
           hideTimer={session.settings.hideTimer}
           startedAt={session.startedAt}

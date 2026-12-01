@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { GameResult, TargetCount } from '../../types/game'
+import type { GameResult } from '../../types/game'
 import { formatElapsedTime } from '../../utils/formatElapsedTime'
 import { formatShareResults } from '../../utils/formatShareResults'
 import { copyToClipboard } from '../../utils/copyToClipboard'
@@ -10,12 +10,7 @@ import './GameResults.css'
 
 interface GameResultsProps {
   isOpen: boolean
-  challengeNumber: number
-  status: GameResult['status']
-  elapsedTimeMs: number
-  normalSplitTimeMs: number | null
-  correctCount: number
-  targetCount: TargetCount
+  result: GameResult
   onClose: () => void
   onAfterClose: () => void
 }
@@ -28,15 +23,20 @@ const COPY_FEEDBACK_DURATION_MS = 2000
 
 function GameResults({
   isOpen,
-  challengeNumber,
-  status,
-  elapsedTimeMs,
-  normalSplitTimeMs,
-  correctCount,
-  targetCount,
+  result,
   onClose,
   onAfterClose
 }: GameResultsProps) {
+  const {
+    status,
+    targetCount,
+    acceptedAnswers,
+    elapsedTimeMs,
+    normalCompletionTimeMs,
+    hardCompletionTimeMs
+  } = result
+
+  const correctCount = acceptedAnswers.length
   const isCompleted = status === 'completed'
   const isHardMode = targetCount === 20
 
@@ -50,15 +50,6 @@ function GameResults({
 
   const [copyStatus, setCopyStatus] =
     useState<CopyStatus>('idle')
-
-  const normalCompletionTimeMs = isHardMode
-    ? normalSplitTimeMs
-    : isCompleted
-      ? elapsedTimeMs
-      : null
-
-  const hardCompletionTimeMs =
-    isHardMode && isCompleted ? elapsedTimeMs : null
 
   const selectedCompletionTimeMs =
     chartMode === 'normal'
@@ -84,13 +75,7 @@ function GameResults({
   async function handleShareResults() {
     setCopyStatus('copying')
 
-    const shareText = formatShareResults({
-      challengeNumber,
-      targetCount,
-      correctCount,
-      normalCompletionTimeMs,
-      hardCompletionTimeMs
-    })
+    const shareText = formatShareResults(result)
 
     try {
       await copyToClipboard(shareText)
