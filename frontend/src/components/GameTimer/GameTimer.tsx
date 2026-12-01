@@ -1,5 +1,5 @@
-import { useElapsedTime } from '../hooks/useElapsedTime'
-import { formatElapsedTime } from '../utils/formatElapsedTime'
+import { useElapsedTime } from '../../hooks/useElapsedTime'
+import { formatElapsedTime } from '../../utils/formatElapsedTime'
 import './GameTimer.css'
 
 interface GameTimerProps {

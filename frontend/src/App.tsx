@@ -3,7 +3,7 @@ import type { GameSettings } from './types/game'
 import { sampleChallenge } from './data/sampleChallenge'
 import GameHeader from './components/GameHeader/GameHeader'
 import HomeScreen from './components/HomeScreen/HomeScreen'
-import GameScreen from './components/GameScreen'
+import GameScreen from './components/GameScreen/GameScreen'
 import './App.css'
 
 interface GameSession {

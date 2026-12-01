@@ -5,7 +5,7 @@ import { formatShareResults } from '../../utils/formatShareResults'
 import { copyToClipboard } from '../../utils/copyToClipboard'
 import { sampleCompletionHistograms } from '../../data/sampleCompletionHistogram'
 import Modal from '../Modal/Modal'
-import CompletionTimeChart from './CompletionTimeChart'
+import CompletionTimeChart from '../CompletionTimeChart/CompletionTimeChart'
 import './GameResults.css'
 
 interface GameResultsProps {
