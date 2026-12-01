@@ -7,6 +7,7 @@ import { validateAnswer } from '../utils/validateAnswer'
 import type { ValidationResult } from '../utils/validateAnswer'
 import GameTimer from './GameTimer'
 import GameResults from './GameResults/GameResults'
+import GiveUpConfirmation from './GiveUpConfirmation/GiveUpConfirmation'
 import './GameScreen.css'
 
 interface GameScreenProps {
@@ -22,6 +23,7 @@ interface AnswerFeedback {
 }
 
 type ResultsVisibility = 'pending' | 'open' | 'closed'
+type GiveUpVisibility = 'closed' | 'open' | 'closing'
 
 const RESULTS_OPEN_DELAY_MS = 400
 
@@ -50,13 +52,16 @@ function GameScreen({
   const [resultsVisibility, setResultsVisibility] =
     useState<ResultsVisibility>('pending')
 
+  const [giveUpVisibility, setGiveUpVisibility] =
+    useState<GiveUpVisibility>('closed')
+
   const inputRef = useRef<HTMLInputElement>(null)
   const resultsButtonRef = useRef<HTMLButtonElement>(null)
 
   const isFinished = gameResult !== null
 
   useEffect(() => {
-    if (!gameResult) {
+    if (!gameResult || giveUpVisibility !== 'closed') {
       return
     }
 
@@ -76,7 +81,7 @@ function GameScreen({
     return () => {
       window.clearTimeout(timeoutId)
     }
-  }, [gameResult])
+  }, [gameResult, giveUpVisibility])
 
   function clearAnswer() {
     setAnswer('')
@@ -134,16 +139,23 @@ function GameScreen({
   }
 
   function handleGiveUp() {
-    if (isFinished) {
+    if (isFinished || giveUpVisibility !== 'closed') {
       return
     }
 
-    const confirmed = window.confirm(
-      'Are you sure you want to give up?'
-    )
+    setGiveUpVisibility('open')
+  }
 
-    if (!confirmed) {
-      inputRef.current?.focus()
+  function handleCancelGiveUp() {
+    if (giveUpVisibility !== 'open') {
+      return
+    }
+
+    setGiveUpVisibility('closing')
+  }
+
+  function handleConfirmGiveUp() {
+    if (isFinished || giveUpVisibility !== 'open') {
       return
     }
 
@@ -154,6 +166,19 @@ function GameScreen({
 
     setAnswer('')
     setFeedback(null)
+    setGiveUpVisibility('closing')
+  }
+
+  function handleGiveUpAfterClose() {
+    if (giveUpVisibility !== 'closing') {
+      return
+    }
+
+    setGiveUpVisibility('closed')
+
+    if (!isFinished) {
+      inputRef.current?.focus()
+    }
   }
 
   return (
@@ -316,6 +341,13 @@ function GameScreen({
           Give up
         </button>
       )}
+
+      <GiveUpConfirmation
+        isOpen={giveUpVisibility === 'open'}
+        onCancel={handleCancelGiveUp}
+        onConfirm={handleConfirmGiveUp}
+        onAfterClose={handleGiveUpAfterClose}
+      />
 
       {gameResult && (
         <GameResults
