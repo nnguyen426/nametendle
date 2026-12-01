@@ -1,5 +1,7 @@
 :root {
-    /* Backgrounds */
+  color-scheme: light;
+
+  /* Backgrounds */
   --color-background: #f8faf9;
   --color-surface: #ffffff;
   --color-surface-muted: #f0f3f1;
@@ -47,4 +49,47 @@
   --duration-normal: 250ms;
   --duration-slow: 400ms;
   --easing-standard: ease-in-out;
+}
+
+/* Dark theme */
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Backgrounds */
+  --color-background: #181818;
+  --color-surface: #242424;
+  --color-surface-muted: #2e2e2e;
+  --color-modal-backdrop: #00000099;
+  --color-shadow: #00000050;
+
+  /* Text */
+  --color-text: #eeeeee;
+  --color-text-muted: #aaaaaa;
+  --color-text-placeholder: #969696;
+
+  /* Borders */
+  --color-border: #383838;
+  --color-border-subtle: #303030;
+  --color-border-input: #858585;
+
+  /* Primary accent */
+  --color-primary: #83b77d;
+  --color-primary-hover: #95c58f;
+  --color-on-primary: #142217;
+  --color-focus-ring: #83b77d40;
+
+  /* Feedback */
+  --color-success: #83b77d;
+  --color-success-subtle: #2b412d;
+  --color-on-success: #142217;
+  --color-error: #f08080;
+  --color-warning: #e6bd68;
+
+  /* Progress */
+  --color-progress-track: #383838;
+
+  /* Charts */
+  --color-chart-bar: #656565;
+  --color-chart-highlight: var(--color-primary);
 }

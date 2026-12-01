@@ -1,0 +1,88 @@
+.toggle-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
+}
+
+.toggle-switch-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toggle-switch-label {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.toggle-switch-description {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  transition:
+    color var(--duration-normal) var(--easing-standard);
+}
+
+.toggle-switch-control {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 44px;
+  height: 26px;
+}
+
+.toggle-switch-control input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.toggle-switch-track {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--color-border-input);
+  pointer-events: none;
+  transition:
+    background-color var(--duration-normal) var(--easing-standard);
+}
+
+.toggle-switch-track::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--color-on-primary);
+  transition:
+    background-color var(--duration-normal) var(--easing-standard),
+    transform var(--duration-fast) var(--easing-standard);
+}
+
+.toggle-switch-control input:checked + .toggle-switch-track {
+  background: var(--color-primary);
+}
+
+.toggle-switch-control input:checked + .toggle-switch-track::before {
+  transform: translateX(18px);
+}
+
+.toggle-switch-control input:focus-visible + .toggle-switch-track {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle-switch-description,
+  .toggle-switch-track,
+  .toggle-switch-track::before {
+    transition: none;
+  }
+}

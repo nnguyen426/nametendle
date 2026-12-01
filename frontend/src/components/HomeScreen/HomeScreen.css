@@ -1,0 +1,150 @@
+.home-screen {
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+/* Introduction */
+
+.home-introduction {
+  text-align: center;
+  padding: 40px 0 28px;
+}
+
+.home-icon {
+  display: grid;
+  grid-template-columns: repeat(5, 16px);
+  justify-content: center;
+  gap: 5px;
+  margin-bottom: 20px;
+}
+
+.home-icon-tile {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  background: var(--color-progress-track);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.home-icon-tile--filled {
+  background: var(--color-success);
+  color: var(--color-on-success);
+}
+
+.home-introduction h2 {
+  margin: 0 0 12px;
+  font-size: 36px;
+  line-height: 1.2;
+}
+
+.home-description {
+  max-width: 340px;
+  margin: 0 auto;
+  font-size: 16px;
+  color: var(--color-text);
+}
+
+.home-subtitle {
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+/* Game settings */
+
+.home-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.home-settings h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.home-settings-divider {
+  height: 1px;
+  background: var(--color-border-subtle);
+}
+
+/* Start button */
+
+.home-start {
+  margin-top: 20px;
+  text-align: center;
+}
+
+.home-start-button {
+  width: 100%;
+  padding: 14px 20px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-normal) var(--easing-standard),
+    color var(--duration-normal) var(--easing-standard),
+    transform var(--duration-fast) var(--easing-standard);
+}
+
+.home-start-button:hover {
+  background: var(--color-primary-hover);
+}
+
+.home-start-button:active {
+  transform: scale(0.98);
+}
+
+.home-start-button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.home-start-hint {
+  margin: 12px 0 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+/* Theme transitions */
+
+.home-icon-tile,
+.home-description,
+.home-subtitle,
+.home-settings,
+.home-settings-divider,
+.home-start-hint {
+  transition:
+    background-color var(--duration-normal) var(--easing-standard),
+    border-color var(--duration-normal) var(--easing-standard),
+    color var(--duration-normal) var(--easing-standard);
+}
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+  .home-icon-tile,
+  .home-description,
+  .home-subtitle,
+  .home-settings,
+  .home-settings-divider,
+  .home-start-hint,
+  .home-start-button {
+    transition: none;
+  }
+
+  .home-start-button:active {
+    transform: none;
+  }
+}

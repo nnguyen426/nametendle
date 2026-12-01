@@ -10,7 +10,10 @@ import GameResults from './GameResults/GameResults'
 import './GameScreen.css'
 
 interface GameScreenProps {
+  challengeNumber: number
   targetCount: TargetCount
+  hideTimer: boolean
+  startedAt: number
 }
 
 interface AnswerFeedback {
@@ -20,7 +23,6 @@ interface AnswerFeedback {
 
 type ResultsVisibility = 'pending' | 'open' | 'closed'
 
-const CHALLENGE_NUMBER = 1
 const RESULTS_OPEN_DELAY_MS = 400
 
 const feedbackMessages = {
@@ -29,12 +31,15 @@ const feedbackMessages = {
   duplicate: 'Already submitted!'
 }
 
-function GameScreen({ targetCount }: GameScreenProps) {
+function GameScreen({
+  challengeNumber,
+  targetCount,
+  hideTimer,
+  startedAt
+}: GameScreenProps) {
   const [answer, setAnswer] = useState('')
   const [acceptedAnswers, setAcceptedAnswers] = useState<Answer[]>([])
   const [feedback, setFeedback] = useState<AnswerFeedback | null>(null)
-
-  const [startedAt] = useState(() => performance.now())
 
   const [normalSplitTimeMs, setNormalSplitTimeMs] =
     useState<number | null>(null)
@@ -159,20 +164,17 @@ function GameScreen({ targetCount }: GameScreenProps) {
 
   return (
     <main className="game-screen">
-      <header className="game-header">
-        <h1>NameTendle</h1>
-        <span>Daily #{CHALLENGE_NUMBER}</span>
-      </header>
-
       <section className="game-prompt">
         <p className="prompt-label">Name {targetCount}</p>
         <h2>Fast food chains that serve burgers</h2>
       </section>
 
-      <GameTimer
-        startedAt={startedAt}
-        finishedAt={gameResult?.finishedAt ?? null}
-      />
+      {!hideTimer && (
+        <GameTimer
+          startedAt={startedAt}
+          finishedAt={gameResult?.finishedAt ?? null}
+        />
+      )}
 
       <form
         className="answer-form"
@@ -324,7 +326,7 @@ function GameScreen({ targetCount }: GameScreenProps) {
       {gameResult && (
         <GameResults
           isOpen={resultsVisibility === 'open'}
-          challengeNumber={CHALLENGE_NUMBER}
+          challengeNumber={challengeNumber}
           status={gameResult.status}
           elapsedTimeMs={gameResult.finishedAt - startedAt}
           normalSplitTimeMs={normalSplitTimeMs}
