@@ -5,8 +5,6 @@ namespace NameTendle.Api.Services;
 
 public class AnswerValidationService
 {
-    public const int MaxAnswerLength = 200;
-
     private const int MinFuzzyMatchLength = 6;
     private const int MaxEditDistance = 1;
 
@@ -15,7 +13,7 @@ public class AnswerValidationService
         IReadOnlyList<AnswerDefinition> validAnswers,
         IReadOnlySet<int> acceptedAnswerIds)
     {
-        if (input.Length > MaxAnswerLength)
+        if (input.Length > AnswerRules.MaxAnswerLength)
         {
             return new AnswerValidationResult(
                 AnswerValidationStatus.Incorrect);
@@ -34,7 +32,7 @@ public class AnswerValidationService
                 AnswerValidationStatus.Incorrect);
         }
 
-        if (normalizedInput.Length > MaxAnswerLength)
+        if (normalizedInput.Length > AnswerRules.MaxAnswerLength)
         {
             return new AnswerValidationResult(
                 AnswerValidationStatus.Incorrect);
