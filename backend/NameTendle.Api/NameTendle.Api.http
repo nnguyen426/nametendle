@@ -1,6 +1,15 @@
-@NameTendle.Api_HostAddress = http://localhost:5023
+@NameTendle.Api_HostAddress = https://localhost:7201
 
-GET {{NameTendle.Api_HostAddress}}/weatherforecast/
+### Get today's challenge
+
+GET {{NameTendle.Api_HostAddress}}/api/challenges/today
+Accept: application/json
+
+###
+
+### Get OpenAPI document
+
+GET {{NameTendle.Api_HostAddress}}/openapi/v1.json
 Accept: application/json
 
 ###

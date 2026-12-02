@@ -1,10 +1,24 @@
+using Microsoft.EntityFrameworkCore;
+using NameTendle.Api.Data;
+using NameTendle.Api.Services;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-
 builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+
+// Register application services.
+builder.Services.AddScoped<ChallengeService>();
+
+// Configure database access.
+var connectionString =
+    builder.Configuration.GetConnectionString("NameTendle")
+    ?? throw new InvalidOperationException(
+        "Connection string 'NameTendle' was not configured.");
+
+builder.Services.AddDbContext<NameTendleDbContext>(options =>
+    options.UseNpgsql(connectionString));
 
 var app = builder.Build();
 
