@@ -18,6 +18,12 @@ public class DailyChallengeConfiguration
 
         builder.HasKey(dailyChallenge => dailyChallenge.Id);
 
+        builder.HasAlternateKey(dailyChallenge => new
+        {
+            dailyChallenge.ChallengeId,
+            dailyChallenge.Id
+        });
+
         builder.Property(dailyChallenge => dailyChallenge.Id)
             .HasColumnName("id");
 

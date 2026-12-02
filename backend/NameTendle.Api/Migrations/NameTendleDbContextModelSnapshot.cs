@@ -120,8 +120,6 @@ namespace NameTendle.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ChallengeId");
-
                     b.HasIndex("Number")
                         .IsUnique();
 
@@ -131,6 +129,107 @@ namespace NameTendle.Api.Migrations
                     b.ToTable("daily_challenges", null, t =>
                         {
                             t.HasCheckConstraint("ck_daily_challenges_number_positive", "number > 0");
+                        });
+                });
+
+            modelBuilder.Entity("NameTendle.Api.Entities.GameSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("ChallengeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("challenge_id");
+
+                    b.Property<int>("DailyChallengeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("daily_challenge_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<long?>("HardCompletionMs")
+                        .HasColumnType("bigint")
+                        .HasColumnName("hard_completion_ms");
+
+                    b.Property<long?>("NormalCompletionMs")
+                        .HasColumnType("bigint")
+                        .HasColumnName("normal_completion_ms");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("smallint")
+                        .HasColumnName("status");
+
+                    b.Property<short>("TargetCount")
+                        .HasColumnType("smallint")
+                        .HasColumnName("target_count");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("ChallengeId", "DailyChallengeId");
+
+                    b.ToTable("game_sessions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_game_sessions_completion_status", "(\r\n    status = 1\r\n    AND normal_completion_ms IS NOT NULL\r\n    AND (\r\n        target_count = 10\r\n        OR hard_completion_ms IS NOT NULL\r\n    )\r\n)\r\nOR\r\n(\r\n    status <> 1\r\n    AND hard_completion_ms IS NULL\r\n    AND (\r\n        target_count = 20\r\n        OR normal_completion_ms IS NULL\r\n    )\r\n)");
+
+                            t.HasCheckConstraint("ck_game_sessions_expiration", "expires_at > started_at");
+
+                            t.HasCheckConstraint("ck_game_sessions_finish_status", "(status = 0 AND finished_at IS NULL)\r\nOR\r\n(status <> 0 AND finished_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_game_sessions_finish_time", "finished_at IS NULL OR finished_at >= started_at");
+
+                            t.HasCheckConstraint("ck_game_sessions_hard_time", "hard_completion_ms IS NULL\r\nOR\r\n(\r\n    target_count = 20\r\n    AND normal_completion_ms IS NOT NULL\r\n    AND hard_completion_ms >= normal_completion_ms\r\n)");
+
+                            t.HasCheckConstraint("ck_game_sessions_normal_time", "normal_completion_ms >= 0");
+
+                            t.HasCheckConstraint("ck_game_sessions_status", "status IN (0, 1, 2, 3)");
+
+                            t.HasCheckConstraint("ck_game_sessions_target_count", "target_count IN (10, 20)");
+                        });
+                });
+
+            modelBuilder.Entity("NameTendle.Api.Entities.SessionAnswer", b =>
+                {
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<int>("AnswerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("answer_id");
+
+                    b.Property<int>("ChallengeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("challenge_id");
+
+                    b.Property<short>("Position")
+                        .HasColumnType("smallint")
+                        .HasColumnName("position");
+
+                    b.HasKey("SessionId", "AnswerId");
+
+                    b.HasIndex("ChallengeId", "AnswerId");
+
+                    b.HasIndex("ChallengeId", "SessionId");
+
+                    b.HasIndex("SessionId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("session_answers", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_session_answers_position", "position BETWEEN 1 AND 20");
                         });
                 });
 
@@ -168,6 +267,39 @@ namespace NameTendle.Api.Migrations
                     b.Navigation("Challenge");
                 });
 
+            modelBuilder.Entity("NameTendle.Api.Entities.GameSession", b =>
+                {
+                    b.HasOne("NameTendle.Api.Entities.DailyChallenge", "DailyChallenge")
+                        .WithMany()
+                        .HasForeignKey("ChallengeId", "DailyChallengeId")
+                        .HasPrincipalKey("ChallengeId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DailyChallenge");
+                });
+
+            modelBuilder.Entity("NameTendle.Api.Entities.SessionAnswer", b =>
+                {
+                    b.HasOne("NameTendle.Api.Entities.Answer", "Answer")
+                        .WithMany()
+                        .HasForeignKey("ChallengeId", "AnswerId")
+                        .HasPrincipalKey("ChallengeId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NameTendle.Api.Entities.GameSession", "GameSession")
+                        .WithMany("AcceptedAnswers")
+                        .HasForeignKey("ChallengeId", "SessionId")
+                        .HasPrincipalKey("ChallengeId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Answer");
+
+                    b.Navigation("GameSession");
+                });
+
             modelBuilder.Entity("NameTendle.Api.Entities.Answer", b =>
                 {
                     b.Navigation("Names");
@@ -178,6 +310,11 @@ namespace NameTendle.Api.Migrations
                     b.Navigation("Answers");
 
                     b.Navigation("DailyChallenges");
+                });
+
+            modelBuilder.Entity("NameTendle.Api.Entities.GameSession", b =>
+                {
+                    b.Navigation("AcceptedAnswers");
                 });
 #pragma warning restore 612, 618
         }
