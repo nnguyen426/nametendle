@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using NameTendle.Api.Data;
 using NameTendle.Api.Models.Answers;
 
@@ -6,16 +7,68 @@ namespace NameTendle.Api.Services;
 
 public class AnswerCatalogService
 {
+    private static readonly TimeSpan AbsoluteExpiration =
+        TimeSpan.FromHours(6);
+
+    private static readonly TimeSpan SlidingExpiration =
+        TimeSpan.FromMinutes(30);
+
     private readonly NameTendleDbContext _dbContext;
+    private readonly IMemoryCache _memoryCache;
 
     public AnswerCatalogService(
-        NameTendleDbContext dbContext)
+        NameTendleDbContext dbContext,
+        IMemoryCache memoryCache)
     {
         _dbContext = dbContext;
+        _memoryCache = memoryCache;
     }
 
     public async Task<IReadOnlyList<AnswerDefinition>>
         GetAnswersAsync(
+            int challengeId,
+            CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var cacheKey = GetCacheKey(challengeId);
+
+        if (_memoryCache.TryGetValue<IReadOnlyList<AnswerDefinition>>(
+                cacheKey,
+                out var cachedAnswers) &&
+            cachedAnswers is not null)
+        {
+            return cachedAnswers;
+        }
+
+        var answers = await LoadAnswersAsync(
+            challengeId,
+            cancellationToken);
+
+        if (answers.Count > 0)
+        {
+            var cacheOptions = new MemoryCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = AbsoluteExpiration,
+                SlidingExpiration = SlidingExpiration
+            };
+
+            _memoryCache.Set(
+                cacheKey,
+                answers,
+                cacheOptions);
+        }
+
+        return answers;
+    }
+
+    public void Invalidate(int challengeId)
+    {
+        _memoryCache.Remove(GetCacheKey(challengeId));
+    }
+
+    private async Task<IReadOnlyList<AnswerDefinition>>
+        LoadAnswersAsync(
             int challengeId,
             CancellationToken cancellationToken)
     {
@@ -45,5 +98,10 @@ public class AnswerCatalogService
             .ToArray();
 
         return Array.AsReadOnly(answers);
+    }
+
+    private static string GetCacheKey(int challengeId)
+    {
+        return $"answer-catalog:{challengeId}";
     }
 }
