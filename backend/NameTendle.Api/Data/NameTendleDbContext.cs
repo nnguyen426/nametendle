@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using NameTendle.Api.Entities;
 
 namespace NameTendle.Api.Data;
 
@@ -8,5 +9,22 @@ public class NameTendleDbContext : DbContext
         DbContextOptions<NameTendleDbContext> options)
         : base(options)
     {
+    }
+
+    public DbSet<Challenge> Challenges => Set<Challenge>();
+
+    public DbSet<DailyChallenge> DailyChallenges =>
+        Set<DailyChallenge>();
+
+    public DbSet<Answer> Answers => Set<Answer>();
+
+    public DbSet<AnswerName> AnswerNames => Set<AnswerName>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.ApplyConfigurationsFromAssembly(
+            typeof(NameTendleDbContext).Assembly);
     }
 }
