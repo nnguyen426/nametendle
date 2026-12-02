@@ -17,9 +17,17 @@ public class ChallengesController : ControllerBase
 
     [HttpGet("today")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public ActionResult<ChallengeResponse> GetToday()
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ChallengeResponse>> GetToday(
+        CancellationToken cancellationToken)
     {
-        var challenge = _challengeService.GetTodayChallenge();
+        var challenge = await _challengeService
+            .GetTodayChallengeAsync(cancellationToken);
+
+        if (challenge is null)
+        {
+            return NotFound();
+        }
 
         return Ok(challenge);
     }

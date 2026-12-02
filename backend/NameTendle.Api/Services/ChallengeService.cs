@@ -1,14 +1,34 @@
+using Microsoft.EntityFrameworkCore;
+using NameTendle.Api.Data;
 using NameTendle.Api.Dtos;
 
 namespace NameTendle.Api.Services;
 
 public class ChallengeService
 {
-    public ChallengeResponse GetTodayChallenge()
+    private readonly NameTendleDbContext _dbContext;
+    private readonly TimeProvider _timeProvider;
+
+    public ChallengeService(
+        NameTendleDbContext dbContext,
+        TimeProvider timeProvider)
     {
-        return new ChallengeResponse(
-            Number: 1,
-            Prompt: "Fast food chains that serve burgers"
-        );
+        _dbContext = dbContext;
+        _timeProvider = timeProvider;
+    }
+
+    public async Task<ChallengeResponse?> GetTodayChallengeAsync(
+        CancellationToken cancellationToken)
+    {
+        var today = DateOnly.FromDateTime(
+            _timeProvider.GetUtcNow().UtcDateTime);
+
+        return await _dbContext.DailyChallenges
+            .Where(dailyChallenge =>
+                dailyChallenge.ScheduledDate == today)
+            .Select(dailyChallenge => new ChallengeResponse(
+                dailyChallenge.Number,
+                dailyChallenge.Challenge.Prompt))
+            .SingleOrDefaultAsync(cancellationToken);
     }
 }

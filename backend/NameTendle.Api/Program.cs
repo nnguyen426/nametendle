@@ -9,7 +9,10 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 // Register application services.
+builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddScoped<ChallengeService>();
+builder.Services.AddScoped<AnswerCatalogService>();
+builder.Services.AddSingleton<AnswerValidationService>();
 
 // Configure database access.
 var connectionString =
