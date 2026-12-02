@@ -17,7 +17,7 @@ public class ChallengeService
         _timeProvider = timeProvider;
     }
 
-    public async Task<ChallengeResponse?> GetTodayChallengeAsync(
+    public async Task<ChallengeMetadataResponse?> GetTodayChallengeAsync(
         CancellationToken cancellationToken)
     {
         var today = DateOnly.FromDateTime(
@@ -26,9 +26,8 @@ public class ChallengeService
         return await _dbContext.DailyChallenges
             .Where(dailyChallenge =>
                 dailyChallenge.ScheduledDate == today)
-            .Select(dailyChallenge => new ChallengeResponse(
-                dailyChallenge.Number,
-                dailyChallenge.Challenge.Prompt))
+            .Select(dailyChallenge => new ChallengeMetadataResponse(
+                dailyChallenge.Number))
             .SingleOrDefaultAsync(cancellationToken);
     }
 }

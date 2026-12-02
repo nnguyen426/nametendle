@@ -1,15 +1,68 @@
-@NameTendle.Api_HostAddress = https://localhost:7201
+@HostAddress = https://localhost:7201
+@ChallengeNumber = 1
 
-### Get today's challenge
+### Retrieve today's challenge metadata
 
-GET {{NameTendle.Api_HostAddress}}/api/challenges/today
+GET {{HostAddress}}/api/challenges/today
 Accept: application/json
 
 ###
 
-### Get OpenAPI document
+### Start a Normal game
 
-GET {{NameTendle.Api_HostAddress}}/openapi/v1.json
+POST {{HostAddress}}/api/sessions
+Content-Type: application/json
+Accept: application/json
+
+{
+    "challengeNumber": {{ChallengeNumber}},
+    "targetCount": 10
+}
+
+###
+
+### Start a Hard game
+
+POST {{HostAddress}}/api/sessions
+Content-Type: application/json
+Accept: application/json
+
+{
+    "challengeNumber": {{ChallengeNumber}},
+    "targetCount": 20
+}
+
+###
+
+### Attempt to start a game with an invalid target count
+
+POST {{HostAddress}}/api/sessions
+Content-Type: application/json
+Accept: application/json
+
+{
+    "challengeNumber": {{ChallengeNumber}},
+    "targetCount": 15
+}
+
+###
+
+### Attempt to start an unavailable challenge
+
+POST {{HostAddress}}/api/sessions
+Content-Type: application/json
+Accept: application/json
+
+{
+    "challengeNumber": 999999,
+    "targetCount": 10
+}
+
+###
+
+### Retrieve the OpenAPI document
+
+GET {{HostAddress}}/openapi/v1.json
 Accept: application/json
 
 ###
