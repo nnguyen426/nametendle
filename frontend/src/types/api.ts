@@ -1,4 +1,5 @@
 import type { TargetCount } from './game'
+import type { AcceptedAnswer } from './answer'
 
 export type SessionStatus =
   | 'active'
@@ -30,12 +31,6 @@ export interface StartGameResponse {
   readonly expiresAt: string
 }
 
-export interface AcceptedAnswerResponse {
-  readonly id: number
-  readonly name: string
-  readonly position: number
-}
-
 export interface SubmitAnswerRequest {
   readonly answer: string
 }
@@ -43,7 +38,7 @@ export interface SubmitAnswerRequest {
 export interface SessionProgressResponse {
   readonly sessionStatus: SessionStatus
   readonly targetCount: TargetCount
-  readonly acceptedAnswers: readonly AcceptedAnswerResponse[]
+  readonly acceptedAnswers: readonly AcceptedAnswer[]
   readonly correctCount: number
   readonly elapsedTimeMs: number
   readonly normalCompletionTimeMs: number | null
@@ -75,7 +70,7 @@ export interface CompletionHistogramResponse {
 }
 
 export interface AnswerPopularityResponse
-  extends AcceptedAnswerResponse {
+  extends AcceptedAnswer {
   readonly normalCount: number
   readonly hardCount: number
   readonly overallCount: number

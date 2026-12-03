@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import type { Answer } from '../types/answer'
+import type { AcceptedAnswer } from '../types/answer'
 import type { GameResult } from '../types/game'
 import type { SessionProgressResponse } from '../types/api'
 import {
@@ -16,7 +16,7 @@ interface UseGameSessionOptions {
 }
 
 interface GameSessionState {
-  acceptedAnswers: readonly Answer[]
+  acceptedAnswers: readonly AcceptedAnswer[]
   gameResult: GameResult | null
   displayStartedAt: number
 }
@@ -92,11 +92,7 @@ export function useGameSession({
   }
 
   function applyProgress(progress: SessionProgressResponse) {
-    const nextAcceptedAnswers: Answer[] =
-      progress.acceptedAnswers.map(answer => ({
-        id: String(answer.id),
-        name: answer.name
-      }))
+    const nextAcceptedAnswers = progress.acceptedAnswers
 
     const status = progress.sessionStatus
 
@@ -111,7 +107,6 @@ export function useGameSession({
         targetCount: progress.targetCount,
         status,
         acceptedAnswers: nextAcceptedAnswers,
-        finishedAt: startedAt + progress.elapsedTimeMs,
         elapsedTimeMs: progress.elapsedTimeMs,
         normalCompletionTimeMs:
           progress.normalCompletionTimeMs,

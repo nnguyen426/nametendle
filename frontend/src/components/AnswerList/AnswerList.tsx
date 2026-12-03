@@ -1,11 +1,11 @@
-import type { Answer } from '../../types/answer'
+import type { AcceptedAnswer } from '../../types/answer'
 import type { TargetCount } from '../../types/game'
 import type { AnswerPopularityResponse } from '../../types/api'
 import { formatPopularity } from '../../utils/formatPopularity'
 import './AnswerList.css'
 
 interface AnswerListProps {
-  acceptedAnswers: readonly Answer[]
+  acceptedAnswers: readonly AcceptedAnswer[]
   targetCount: TargetCount
   isFinished: boolean
   answerPopularity: readonly AnswerPopularityResponse[] | null
@@ -18,15 +18,15 @@ function AnswerList({
   answerPopularity
 }: AnswerListProps) {
   const popularityById =
-    new Map<string, AnswerPopularityResponse>()
+    new Map<number, AnswerPopularityResponse>()
 
   for (const statistic of answerPopularity ?? []) {
     popularityById.set(
-      String(statistic.id),
+      statistic.id,
       statistic
     )
   }
-
+  
   return (
     <ol
       className={`answer-list ${

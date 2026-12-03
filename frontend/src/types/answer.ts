@@ -1,5 +1,5 @@
-export interface Answer {
-  readonly id: string
+export interface AcceptedAnswer {
+  readonly id: number
   readonly name: string
-  readonly aliases?: readonly string[]
+  readonly position: number
 }
