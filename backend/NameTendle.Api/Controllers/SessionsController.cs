@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Mvc;
 using NameTendle.Api.Dtos.GameSessions;
+using NameTendle.Api.Dtos.Statistics;
 using NameTendle.Api.Models.GameSessions;
 using NameTendle.Api.Services;
 
@@ -15,10 +16,15 @@ public class SessionsController : ControllerBase
 {
     private readonly GameSessionService _gameSessionService;
 
+    private readonly StatisticsQueryService
+        _statisticsQueryService;
+
     public SessionsController(
-        GameSessionService gameSessionService)
+        GameSessionService gameSessionService,
+        StatisticsQueryService statisticsQueryService)
     {
         _gameSessionService = gameSessionService;
+        _statisticsQueryService = statisticsQueryService;
     }
 
     [HttpPost]
@@ -111,6 +117,29 @@ public class SessionsController : ControllerBase
         return MapSessionResult(result);
     }
 
+    [HttpGet("statistics")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    public async Task<ActionResult<SessionStatisticsResponse>>
+        GetStatistics(
+            [FromHeader(Name = "Authorization")] string? authorization,
+            CancellationToken cancellationToken)
+    {
+        if (!TryGetSessionId(authorization, out var sessionId))
+        {
+            return InvalidSessionCredential();
+        }
+
+        var result =
+            await _statisticsQueryService.GetStatisticsAsync(
+                sessionId,
+                cancellationToken);
+
+        return MapSessionResult(result);
+    }
+
     private ActionResult<T> MapSessionResult<T>(
         SessionOperationResult<T> result)
         where T : class
@@ -128,6 +157,14 @@ public class SessionsController : ControllerBase
                     statusCode: StatusCodes.Status410Gone,
                     title: "Game session expired",
                     detail: "This game session is no longer available.");
+
+            case SessionOperationOutcome.SessionNotFinished:
+                return Problem(
+                    statusCode: StatusCodes.Status409Conflict,
+                    title: "Game session not finished",
+                    detail:
+                        "Statistics are available after completing " +
+                        "or giving up the game.");
 
             default:
                 throw new InvalidOperationException(

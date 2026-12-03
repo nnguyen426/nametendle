@@ -36,4 +36,21 @@ public static class StatisticsRules
             elapsedTimeMs / bucketSizeMs,
             OverflowBucketIndex);
     }
+
+    public static decimal? CalculatePercentage(
+        long count,
+        long total)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentOutOfRangeException.ThrowIfNegative(total);
+
+        if (total == 0)
+        {
+            return null;
+        }
+
+        return Math.Round(
+            (decimal)count / total * 100m,
+            2);
+    }
 }

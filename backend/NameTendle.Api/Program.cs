@@ -12,11 +12,13 @@ builder.Services.AddMemoryCache();
 
 // Register application services.
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+
 builder.Services.AddScoped<ChallengeService>();
 builder.Services.AddScoped<AnswerCatalogService>();
 builder.Services.AddSingleton<AnswerValidationService>();
 builder.Services.AddScoped<GameSessionService>();
 builder.Services.AddScoped<StatisticsAggregationService>();
+builder.Services.AddScoped<StatisticsQueryService>();
 builder.Services.AddScoped<SessionCleanupService>();
 
 // Register background services.

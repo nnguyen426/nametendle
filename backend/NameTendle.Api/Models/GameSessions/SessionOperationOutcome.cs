@@ -4,5 +4,6 @@ public enum SessionOperationOutcome
 {
     Success = 0,
     SessionNotFound = 1,
-    SessionExpired = 2
+    SessionExpired = 2,
+    SessionNotFinished = 3
 }
