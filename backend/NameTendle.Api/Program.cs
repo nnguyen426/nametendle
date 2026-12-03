@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NameTendle.Api.Data;
 using NameTendle.Api.Services;
+using NameTendle.Api.BackgroundServices;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +17,10 @@ builder.Services.AddScoped<AnswerCatalogService>();
 builder.Services.AddSingleton<AnswerValidationService>();
 builder.Services.AddScoped<GameSessionService>();
 builder.Services.AddScoped<StatisticsAggregationService>();
+builder.Services.AddScoped<SessionCleanupService>();
+
+// Register background services.
+builder.Services.AddHostedService<SessionCleanupWorker>();
 
 // Configure database access.
 var connectionString =

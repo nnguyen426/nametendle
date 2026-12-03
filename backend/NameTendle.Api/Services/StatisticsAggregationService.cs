@@ -71,22 +71,77 @@ public class StatisticsAggregationService
                 "The session must be abandoned or expired.");
         }
 
-        if (session.NormalCompletionMs is null)
+        foreach (var targetCount in GetUnfinishedTargetCounts(session))
         {
             await IncrementUnfinishedAsync(
                 session.DailyChallengeId,
-                StatisticsRules.NormalTargetCount,
+                targetCount,
+                1L,
                 cancellationToken);
+        }
+    }
+
+    public async Task RecordExpiredSessionsAsync(
+        IReadOnlyList<GameSession> sessions,
+        DateTimeOffset cutoff,
+        CancellationToken cancellationToken)
+    {
+        EnsureTransaction();
+
+        if (sessions.Any(session => session.ExpiresAt > cutoff))
+        {
+            throw new InvalidOperationException(
+                "The cleanup batch contains an unexpired session.");
+        }
+
+        var unfinishedCounts = sessions
+            .Where(session =>
+                session.Status == GameSessionStatus.Active)
+            .SelectMany(session =>
+                GetUnfinishedTargetCounts(session)
+                    .Select(targetCount => new
+                    {
+                        session.DailyChallengeId,
+                        TargetCount = targetCount
+                    }))
+            .GroupBy(outcome => new
+            {
+                outcome.DailyChallengeId,
+                outcome.TargetCount
+            })
+            .Select(group => new
+            {
+                group.Key.DailyChallengeId,
+                group.Key.TargetCount,
+                Increment = group.LongCount()
+            })
+            .OrderBy(outcome => outcome.DailyChallengeId)
+            .ThenBy(outcome => outcome.TargetCount)
+            .ToArray();
+
+        foreach (var outcome in unfinishedCounts)
+        {
+            await IncrementUnfinishedAsync(
+                outcome.DailyChallengeId,
+                outcome.TargetCount,
+                outcome.Increment,
+                cancellationToken);
+        }
+    }
+
+    private static IEnumerable<short> GetUnfinishedTargetCounts(
+        GameSession session)
+    {
+        if (session.NormalCompletionMs is null)
+        {
+            yield return StatisticsRules.NormalTargetCount;
         }
 
         if (session.TargetCount ==
                 StatisticsRules.HardTargetCount &&
             session.HardCompletionMs is null)
         {
-            await IncrementUnfinishedAsync(
-                session.DailyChallengeId,
-                StatisticsRules.HardTargetCount,
-                cancellationToken);
+            yield return StatisticsRules.HardTargetCount;
         }
     }
 
@@ -195,8 +250,12 @@ public class StatisticsAggregationService
     private async Task IncrementUnfinishedAsync(
         int dailyChallengeId,
         short targetCount,
+        long increment,
         CancellationToken cancellationToken)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
+            increment);
+
         await _dbContext.Database.ExecuteSqlInterpolatedAsync(
             $"""
             INSERT INTO daily_outcome_statistics (
@@ -207,12 +266,13 @@ public class StatisticsAggregationService
             VALUES (
                 {dailyChallengeId},
                 {targetCount},
-                1
+                {increment}
             )
             ON CONFLICT (daily_challenge_id, target_count)
             DO UPDATE SET
                 unfinished_count =
-                    daily_outcome_statistics.unfinished_count + 1
+                    daily_outcome_statistics.unfinished_count
+                    + EXCLUDED.unfinished_count
             """,
             cancellationToken);
     }
