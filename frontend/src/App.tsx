@@ -6,8 +6,7 @@ import { ApiError } from './api/ApiError'
 import { useDailyChallenge } from './hooks/useDailyChallenge'
 import GameHeader from './components/GameHeader/GameHeader'
 import HomeScreen from './components/HomeScreen/HomeScreen'
-import GameTimer from './components/GameTimer/GameTimer'
-import './components/GameScreen/GameScreen.css'
+import GameScreen from './components/GameScreen/GameScreen'
 import './App.css'
 
 interface GameSession {
@@ -129,27 +128,17 @@ function App() {
           onStart={() => void handleStart()}
         />
       ) : (
-        <main className="game-screen">
-          <section className="game-prompt">
-            <p className="prompt-label">
-              Name {session.response.targetCount}
-            </p>
-
-            <h2>{session.response.prompt}</h2>
-          </section>
-
-          {!session.settings.hideTimer && (
-            <GameTimer
-              startedAt={session.displayStartedAt}
-              finishedAt={null}
-            />
-          )}
-
-          <p className="session-preview-note" role="status">
-            Server session created. Answer submission
-            will be connected in the next development step.
-          </p>
-        </main>
+        <GameScreen
+          key={session.response.sessionId}
+          sessionId={session.response.sessionId}
+          challenge={{
+            number: session.response.challengeNumber,
+            prompt: session.response.prompt
+          }}
+          targetCount={session.response.targetCount}
+          hideTimer={session.settings.hideTimer}
+          startedAt={session.displayStartedAt}
+        />
       )}
     </div>
   )

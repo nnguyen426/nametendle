@@ -3,10 +3,3 @@
   margin: 0 auto;
   padding: 20px;
 }
-
-.session-preview-note {
-  margin-top: 20px;
-  text-align: center;
-  font-size: 14px;
-  color: var(--color-text-muted);
-}

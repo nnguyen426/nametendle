@@ -1,8 +1,11 @@
-import type { ValidationResult } from '../../utils/validateAnswer'
+import type { SubmissionStatus } from '../../types/api'
 import './AnswerFeedback.css'
 
+type AnswerFeedbackStatus =
+  Exclude<SubmissionStatus, 'closed'>
+
 export interface AnswerFeedbackData {
-  status: ValidationResult['status']
+  status: AnswerFeedbackStatus
   submissionId: number
 }
 
@@ -10,7 +13,7 @@ interface AnswerFeedbackProps {
   feedback: AnswerFeedbackData | null
 }
 
-const feedbackMessages: Record<ValidationResult['status'], string> = {
+const feedbackMessages: Record<AnswerFeedbackStatus, string> = {
   correct: 'Correct!',
   incorrect: 'Answer not accepted.',
   duplicate: 'Already submitted!'

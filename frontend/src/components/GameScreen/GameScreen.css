@@ -41,6 +41,23 @@
   margin-top: 24px;
 }
 
+/* Request status */
+
+.game-request-status,
+.game-request-error {
+  margin: 4px 0 12px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.game-request-status {
+  color: var(--color-text-muted);
+}
+
+.game-request-error {
+  color: var(--color-error);
+}
+
 /* Give up */
 
 .give-up-button {
@@ -51,6 +68,11 @@
   color: var(--color-text-muted);
   text-decoration: underline;
   cursor: pointer;
+}
+
+.give-up-button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* Game outcome */

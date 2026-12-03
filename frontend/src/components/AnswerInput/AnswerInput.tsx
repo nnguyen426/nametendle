@@ -1,9 +1,12 @@
 import type { RefObject } from 'react'
 import './AnswerInput.css'
 
+const MAX_ANSWER_LENGTH = 200
+
 interface AnswerInputProps {
   value: string
   disabled: boolean
+  isBusy: boolean
   inputRef: RefObject<HTMLInputElement | null>
   onChange: (value: string) => void
   onClear: () => void
@@ -13,6 +16,7 @@ interface AnswerInputProps {
 function AnswerInput({
   value,
   disabled,
+  isBusy,
   inputRef,
   onChange,
   onClear,
@@ -21,8 +25,14 @@ function AnswerInput({
   return (
     <form
       className="answer-form"
+      aria-busy={isBusy}
       onSubmit={(event) => {
         event.preventDefault()
+
+        if (disabled || isBusy || !value.trim()) {
+          return
+        }
+
         onSubmit()
       }}
     >
@@ -37,7 +47,9 @@ function AnswerInput({
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
+          maxLength={MAX_ANSWER_LENGTH}
           disabled={disabled}
+          readOnly={isBusy}
           autoFocus
         />
 
@@ -45,7 +57,7 @@ function AnswerInput({
           type="button"
           className="clear-button"
           onClick={onClear}
-          disabled={!value || disabled}
+          disabled={!value || disabled || isBusy}
           aria-label="Clear answer"
         >
           ×
@@ -55,7 +67,7 @@ function AnswerInput({
       <button
         type="submit"
         className="button button--primary button--pressable submit-button"
-        disabled={!value.trim() || disabled}
+        disabled={!value.trim() || disabled || isBusy}
       >
         Submit
       </button>
