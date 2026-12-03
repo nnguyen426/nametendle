@@ -5,6 +5,7 @@ using NameTendle.Api.Dtos.GameSessions;
 using NameTendle.Api.Entities;
 using NameTendle.Api.Models.Answers;
 using NameTendle.Api.Models.GameSessions;
+using NameTendle.Api.Models.Statistics;
 
 namespace NameTendle.Api.Services;
 
@@ -17,17 +18,20 @@ public class GameSessionService
     private readonly TimeProvider _timeProvider;
     private readonly AnswerCatalogService _answerCatalogService;
     private readonly AnswerValidationService _answerValidationService;
+    private readonly StatisticsAggregationService _statisticsAggregationService;
 
     public GameSessionService(
         NameTendleDbContext dbContext,
         TimeProvider timeProvider,
         AnswerCatalogService answerCatalogService,
-        AnswerValidationService answerValidationService)
+        AnswerValidationService answerValidationService,
+        StatisticsAggregationService statisticsAggregationService)
     {
         _dbContext = dbContext;
         _timeProvider = timeProvider;
         _answerCatalogService = answerCatalogService;
         _answerValidationService = answerValidationService;
+        _statisticsAggregationService = statisticsAggregationService;
     }
 
     public async Task<StartGameResponse?> StartGameAsync(
@@ -200,12 +204,36 @@ public class GameSessionService
                 matchedAnswer.DisplayName,
                 position));
 
+            var hadNormalCompletion =
+                session.NormalCompletionMs.HasValue;
+
+            var hadHardCompletion =
+                session.HardCompletionMs.HasValue;
+
             RecordCompletionMilestones(
                 session,
                 acceptedAnswers.Count,
                 now);
 
             await _dbContext.SaveChangesAsync(cancellationToken);
+
+            if (!hadNormalCompletion &&
+                session.NormalCompletionMs.HasValue)
+            {
+                await _statisticsAggregationService.RecordCompletionAsync(
+                    session,
+                    StatisticsRules.NormalTargetCount,
+                    cancellationToken);
+            }
+
+            if (!hadHardCompletion &&
+                session.HardCompletionMs.HasValue)
+            {
+                await _statisticsAggregationService.RecordCompletionAsync(
+                    session,
+                    StatisticsRules.HardTargetCount,
+                    cancellationToken);
+            }
         }
 
         var response = CreateSubmissionResponse(
@@ -271,6 +299,10 @@ public class GameSessionService
                 session.StartedAt.AddMilliseconds(elapsedMs);
 
             await _dbContext.SaveChangesAsync(cancellationToken);
+
+            await _statisticsAggregationService.RecordUnfinishedAsync(
+                session,
+                cancellationToken);
         }
 
         var result = await ReadSessionSnapshotAsync(

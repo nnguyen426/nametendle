@@ -15,6 +15,7 @@ builder.Services.AddScoped<ChallengeService>();
 builder.Services.AddScoped<AnswerCatalogService>();
 builder.Services.AddSingleton<AnswerValidationService>();
 builder.Services.AddScoped<GameSessionService>();
+builder.Services.AddScoped<StatisticsAggregationService>();
 
 // Configure database access.
 var connectionString =
