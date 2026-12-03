@@ -10,6 +10,26 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddMemoryCache();
 
+// Configure cross-origin requests.
+const string CorsPolicyName = "Frontend";
+
+var allowedOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>() ?? [];
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(CorsPolicyName, policy =>
+    {
+        policy.WithOrigins(allowedOrigins)
+            .WithMethods("GET", "POST")
+            .WithHeaders(
+                "Accept",
+                "Content-Type",
+                "Authorization");
+    });
+});
+
 // Register application services.
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 
@@ -42,6 +62,10 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseRouting();
+
+app.UseCors(CorsPolicyName);
 
 app.UseAuthorization();
 
