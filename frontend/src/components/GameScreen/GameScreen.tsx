@@ -35,13 +35,17 @@ function GameScreen({
   const {
     acceptedAnswers,
     gameResult,
+    displayStartedAt,
     isFinished,
     isUnavailable,
     isBusy,
     pendingAction,
+    requiresRecovery,
     errorMessage,
+    recoveryNotice,
     submitAnswer,
-    giveUp
+    giveUp,
+    recoverSession
   } = useGameSession({
     sessionId,
     challengeNumber: challenge.number,
@@ -95,6 +99,7 @@ function GameScreen({
       isFinished ||
       isUnavailable ||
       isBusy ||
+      requiresRecovery ||
       !answer.trim() ||
       giveUpVisibility !== 'closed'
     ) {
@@ -134,6 +139,7 @@ function GameScreen({
       isFinished ||
       isUnavailable ||
       isBusy ||
+      requiresRecovery ||
       giveUpVisibility !== 'closed'
     ) {
       return
@@ -155,6 +161,7 @@ function GameScreen({
       isFinished ||
       isUnavailable ||
       isBusy ||
+      requiresRecovery ||
       giveUpVisibility !== 'open'
     ) {
       return
@@ -191,14 +198,18 @@ function GameScreen({
 
       {!hideTimer && !isUnavailable && (
         <GameTimer
-          startedAt={startedAt}
-          finishedAt={gameResult?.finishedAt ?? null}
+          displayStartedAt={displayStartedAt}
+          finishedElapsedTimeMs={gameResult?.elapsedTimeMs ?? null}
         />
       )}
 
       <AnswerInput
         value={answer}
-        disabled={isFinished || isUnavailable}
+        disabled={
+          isFinished ||
+          isUnavailable ||
+          requiresRecovery
+        }
         isBusy={isBusy}
         inputRef={inputRef}
         onChange={setAnswer}
@@ -214,7 +225,9 @@ function GameScreen({
         <p className="game-request-status" role="status">
           {pendingAction === 'submit'
             ? 'Submitting answer...'
-            : 'Ending game...'}
+            : pendingAction === 'give-up'
+              ? 'Ending game...'
+              : 'Synchronizing game...'}
         </p>
       )}
 
@@ -222,6 +235,23 @@ function GameScreen({
         <p className="game-request-error" role="alert">
           {errorMessage}
         </p>
+      )}
+
+      {recoveryNotice !== null && (
+        <p className="game-request-status" role="status">
+          {recoveryNotice}
+        </p>
+      )}
+
+      {requiresRecovery && !isUnavailable && (
+        <button
+          type="button"
+          className="button button--secondary button--pressable game-recovery-button"
+          disabled={isBusy}
+          onClick={() => void recoverSession()}
+        >
+          {isBusy ? 'Synchronizing...' : 'Retry connection'}
+        </button>
       )}
 
       <GameProgress
@@ -262,6 +292,7 @@ function GameScreen({
           disabled={
             isBusy ||
             isUnavailable ||
+            requiresRecovery ||
             giveUpVisibility !== 'closed'
           }
           onClick={handleGiveUp}

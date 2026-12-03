@@ -4,7 +4,8 @@ import type { GameResult } from '../types/game'
 import type { SessionProgressResponse } from '../types/api'
 import {
   submitAnswer as submitAnswerRequest,
-  giveUp as giveUpRequest
+  giveUp as giveUpRequest,
+  getCurrentSession
 } from '../api/nameTendleApi'
 import { ApiError } from '../api/ApiError'
 
@@ -17,9 +18,18 @@ interface UseGameSessionOptions {
 interface GameSessionState {
   acceptedAnswers: readonly Answer[]
   gameResult: GameResult | null
+  displayStartedAt: number
 }
 
-type PendingAction = 'submit' | 'give-up' | null
+type PendingAction =
+  | 'submit'
+  | 'give-up'
+  | 'recover'
+  | null
+
+type MutationAction = 'submit' | 'give-up'
+
+const REQUEST_TIMEOUT_MS = 30_000
 
 export function useGameSession({
   sessionId,
@@ -28,7 +38,8 @@ export function useGameSession({
 }: UseGameSessionOptions) {
   const [session, setSession] = useState<GameSessionState>({
     acceptedAnswers: [],
-    gameResult: null
+    gameResult: null,
+    displayStartedAt: startedAt
   })
 
   const [pendingAction, setPendingAction] =
@@ -37,14 +48,48 @@ export function useGameSession({
   const [errorMessage, setErrorMessage] =
     useState<string | null>(null)
 
-  const [isUnavailable, setIsUnavailable] = useState(false)
+  const [recoveryNotice, setRecoveryNotice] =
+    useState<string | null>(null)
+
+  const [requiresRecovery, setRequiresRecovery] =
+    useState(false)
+
+  const [isUnavailable, setIsUnavailable] =
+    useState(false)
 
   const requestInProgressRef = useRef(false)
 
-  const { acceptedAnswers, gameResult } = session
+  const {
+    acceptedAnswers,
+    gameResult,
+    displayStartedAt
+  } = session
 
   const isFinished = gameResult !== null
   const isBusy = pendingAction !== null
+
+  function markUnavailable() {
+    setIsUnavailable(true)
+    setRequiresRecovery(false)
+    setRecoveryNotice(null)
+
+    setErrorMessage(
+      'This game session is no longer available. ' +
+      'Refresh the page to return to the home screen.'
+    )
+  }
+
+  function handleUnavailableError(error: unknown): boolean {
+    if (
+      error instanceof ApiError &&
+      (error.status === 401 || error.status === 410)
+    ) {
+      markUnavailable()
+      return true
+    }
+
+    return false
+  }
 
   function applyProgress(progress: SessionProgressResponse) {
     const nextAcceptedAnswers: Answer[] =
@@ -54,6 +99,9 @@ export function useGameSession({
       }))
 
     const status = progress.sessionStatus
+
+    const nextDisplayStartedAt =
+      performance.now() - progress.elapsedTimeMs
 
     let nextGameResult: GameResult | null = null
 
@@ -73,27 +121,57 @@ export function useGameSession({
     }
 
     if (status === 'expired') {
-      setIsUnavailable(true)
-      setErrorMessage(
-        'This game session has expired.'
-      )
+      markUnavailable()
     }
 
     setSession({
       acceptedAnswers: nextAcceptedAnswers,
-      gameResult: nextGameResult
+      gameResult: nextGameResult,
+      displayStartedAt: nextDisplayStartedAt
     })
+  }
+
+  async function recoverProgress() {
+    setPendingAction('recover')
+
+    try {
+      const response = await getCurrentSession(
+        sessionId,
+        AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      )
+
+      applyProgress(response)
+
+      setRequiresRecovery(false)
+
+      if (response.sessionStatus === 'active') {
+        setRecoveryNotice(
+          'Game progress refreshed. ' +
+          'You can retry your last action if needed.'
+        )
+      }
+    } catch (error) {
+      if (!handleUnavailableError(error)) {
+        setRequiresRecovery(true)
+
+        setErrorMessage(
+          'Unable to synchronize your game. ' +
+          'Check your connection and try again.'
+        )
+      }
+    }
   }
 
   async function executeOperation<
     T extends SessionProgressResponse
   >(
-    action: NonNullable<PendingAction>,
-    operation: () => Promise<T>
+    action: MutationAction,
+    operation: (signal: AbortSignal) => Promise<T>
   ): Promise<T | null> {
     if (
       isFinished ||
       isUnavailable ||
+      requiresRecovery ||
       requestInProgressRef.current
     ) {
       return null
@@ -103,36 +181,57 @@ export function useGameSession({
 
     setPendingAction(action)
     setErrorMessage(null)
+    setRecoveryNotice(null)
 
     try {
-      const response = await operation()
+      const response = await operation(
+        AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      )
 
       applyProgress(response)
 
       return response
     } catch (error) {
-      if (
-        error instanceof ApiError &&
-        (error.status === 401 || error.status === 410)
-      ) {
-        setIsUnavailable(true)
-
-        setErrorMessage(
-          'This game session is no longer available. ' +
-          'Refresh the page to return to the home screen.'
-        )
-      } else {
-        setErrorMessage(
-          action === 'submit'
-            ? 'Unable to confirm your answer. Please try again.'
-            : 'Unable to confirm that the game ended. Please try again.'
-        )
+      if (handleUnavailableError(error)) {
+        return null
       }
+
+      if (error instanceof ApiError && error.status === 400) {
+        setErrorMessage(
+          'The request was rejected. Please try again.'
+        )
+
+        return null
+      }
+
+      await recoverProgress()
 
       return null
     } finally {
       requestInProgressRef.current = false
+      setPendingAction(null)
+    }
+  }
 
+  async function recoverSession() {
+    if (
+      isFinished ||
+      isUnavailable ||
+      !requiresRecovery ||
+      requestInProgressRef.current
+    ) {
+      return
+    }
+
+    requestInProgressRef.current = true
+
+    setErrorMessage(null)
+    setRecoveryNotice(null)
+
+    try {
+      await recoverProgress()
+    } finally {
+      requestInProgressRef.current = false
       setPendingAction(null)
     }
   }
@@ -144,28 +243,34 @@ export function useGameSession({
 
     return executeOperation(
       'submit',
-      () => submitAnswerRequest(sessionId, {
-        answer: input
-      })
+      signal => submitAnswerRequest(
+        sessionId,
+        { answer: input },
+        signal
+      )
     )
   }
 
   function giveUp() {
     return executeOperation(
       'give-up',
-      () => giveUpRequest(sessionId)
+      signal => giveUpRequest(sessionId, signal)
     )
   }
 
   return {
     acceptedAnswers,
     gameResult,
+    displayStartedAt,
     isFinished,
     isUnavailable,
     isBusy,
     pendingAction,
+    requiresRecovery,
     errorMessage,
+    recoveryNotice,
     submitAnswer,
-    giveUp
+    giveUp,
+    recoverSession
   }
 }

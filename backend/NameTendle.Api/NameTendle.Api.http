@@ -1,7 +1,7 @@
 @HostAddress = https://localhost:7201
 @ChallengeNumber = 1
 # @SessionId = REPLACE_WITH_SESSION_ID
-@SessionId = 295e7eb4-c46b-4f70-944d-f621c3a43df6
+@SessionId = 102ac400-5d3a-4316-b835-740257bf928b
 
 ### Retrieve today's challenge metadata
 
@@ -77,7 +77,7 @@ Content-Type: application/json
 Accept: application/json
 
 {
-    "answer": "piano"
+    "answer": "triangle"
 }
 
 ###

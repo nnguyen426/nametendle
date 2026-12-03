@@ -1,18 +1,23 @@
 import { useEffect, useState } from 'react'
 
 export function useElapsedTime(
-  startedAt: number,
-  finishedAt: number | null
+  displayStartedAt: number,
+  finishedElapsedTimeMs: number | null
 ): number {
   const [elapsedTime, setElapsedTime] = useState(0)
 
   useEffect(() => {
-    if (finishedAt !== null) {
+    if (finishedElapsedTimeMs !== null) {
       return
     }
 
     function updateTime() {
-      setElapsedTime(performance.now() - startedAt)
+      setElapsedTime(
+        Math.max(
+          0,
+          performance.now() - displayStartedAt
+        )
+      )
 
       animationFrameId = requestAnimationFrame(updateTime)
     }
@@ -22,9 +27,7 @@ export function useElapsedTime(
     return () => {
       cancelAnimationFrame(animationFrameId)
     }
-  }, [startedAt, finishedAt])
+  }, [displayStartedAt, finishedElapsedTimeMs])
 
-  return finishedAt !== null
-    ? finishedAt - startedAt
-    : elapsedTime
+  return finishedElapsedTimeMs ?? elapsedTime
 }

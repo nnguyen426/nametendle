@@ -58,6 +58,11 @@
   color: var(--color-error);
 }
 
+.game-recovery-button {
+  display: block;
+  margin: 0 auto 12px;
+}
+
 /* Give up */
 
 .give-up-button {
