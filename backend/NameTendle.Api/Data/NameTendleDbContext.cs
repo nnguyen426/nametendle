@@ -20,11 +20,24 @@ public class NameTendleDbContext : DbContext
 
     public DbSet<AnswerName> AnswerNames => Set<AnswerName>();
 
-    public DbSet<GameSession> GameSessions => Set<GameSession>();
+    public DbSet<GameSession> GameSessions =>
+        Set<GameSession>();
 
-    public DbSet<SessionAnswer> SessionAnswers => Set<SessionAnswer>();
+    public DbSet<SessionAnswer> SessionAnswers =>
+        Set<SessionAnswer>();
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    public DbSet<AnswerStatistic> AnswerStatistics =>
+        Set<AnswerStatistic>();
+
+    public DbSet<CompletionHistogramBucket>
+        CompletionHistogramBuckets =>
+            Set<CompletionHistogramBucket>();
+
+    public DbSet<DailyOutcomeStatistic> DailyOutcomeStatistics =>
+        Set<DailyOutcomeStatistic>();
+
+    protected override void OnModelCreating(
+        ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 

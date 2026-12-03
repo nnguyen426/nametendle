@@ -74,6 +74,52 @@ namespace NameTendle.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NameTendle.Api.Entities.AnswerStatistic", b =>
+                {
+                    b.Property<int>("DailyChallengeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("daily_challenge_id");
+
+                    b.Property<int>("AnswerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("answer_id");
+
+                    b.Property<int>("ChallengeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("challenge_id");
+
+                    b.Property<long>("HardCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("hard_count");
+
+                    b.Property<long>("NormalCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("normal_count");
+
+                    b.Property<long>("OverallCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("overall_count");
+
+                    b.HasKey("DailyChallengeId", "AnswerId");
+
+                    b.HasIndex("ChallengeId", "AnswerId");
+
+                    b.HasIndex("ChallengeId", "DailyChallengeId");
+
+                    b.ToTable("answer_statistics", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_answer_statistics_nonnegative_counts", "normal_count >= 0\r\nAND hard_count >= 0\r\nAND overall_count >= 0");
+
+                            t.HasCheckConstraint("ck_answer_statistics_overall_count", "overall_count >= normal_count\r\nAND overall_count >= hard_count\r\nAND overall_count - normal_count <= hard_count");
+                        });
+                });
+
             modelBuilder.Entity("NameTendle.Api.Entities.Challenge", b =>
                 {
                     b.Property<int>("Id")
@@ -94,6 +140,38 @@ namespace NameTendle.Api.Migrations
                     b.ToTable("challenges", null, t =>
                         {
                             t.HasCheckConstraint("ck_challenges_prompt_not_empty", "btrim(prompt) <> ''");
+                        });
+                });
+
+            modelBuilder.Entity("NameTendle.Api.Entities.CompletionHistogramBucket", b =>
+                {
+                    b.Property<int>("DailyChallengeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("daily_challenge_id");
+
+                    b.Property<short>("TargetCount")
+                        .HasColumnType("smallint")
+                        .HasColumnName("target_count");
+
+                    b.Property<short>("BucketIndex")
+                        .HasColumnType("smallint")
+                        .HasColumnName("bucket_index");
+
+                    b.Property<long>("CompletionCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("completion_count");
+
+                    b.HasKey("DailyChallengeId", "TargetCount", "BucketIndex");
+
+                    b.ToTable("completion_histogram_buckets", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_histogram_bucket_index", "bucket_index BETWEEN 0 AND 12");
+
+                            t.HasCheckConstraint("ck_histogram_completion_count", "completion_count >= 0");
+
+                            t.HasCheckConstraint("ck_histogram_target_count", "target_count IN (10, 20)");
                         });
                 });
 
@@ -129,6 +207,32 @@ namespace NameTendle.Api.Migrations
                     b.ToTable("daily_challenges", null, t =>
                         {
                             t.HasCheckConstraint("ck_daily_challenges_number_positive", "number > 0");
+                        });
+                });
+
+            modelBuilder.Entity("NameTendle.Api.Entities.DailyOutcomeStatistic", b =>
+                {
+                    b.Property<int>("DailyChallengeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("daily_challenge_id");
+
+                    b.Property<short>("TargetCount")
+                        .HasColumnType("smallint")
+                        .HasColumnName("target_count");
+
+                    b.Property<long>("UnfinishedCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("unfinished_count");
+
+                    b.HasKey("DailyChallengeId", "TargetCount");
+
+                    b.ToTable("daily_outcome_statistics", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_daily_outcomes_target_count", "target_count IN (10, 20)");
+
+                            t.HasCheckConstraint("ck_daily_outcomes_unfinished_count", "unfinished_count >= 0");
                         });
                 });
 
@@ -256,6 +360,38 @@ namespace NameTendle.Api.Migrations
                     b.Navigation("Answer");
                 });
 
+            modelBuilder.Entity("NameTendle.Api.Entities.AnswerStatistic", b =>
+                {
+                    b.HasOne("NameTendle.Api.Entities.Answer", "Answer")
+                        .WithMany()
+                        .HasForeignKey("ChallengeId", "AnswerId")
+                        .HasPrincipalKey("ChallengeId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NameTendle.Api.Entities.DailyChallenge", "DailyChallenge")
+                        .WithMany()
+                        .HasForeignKey("ChallengeId", "DailyChallengeId")
+                        .HasPrincipalKey("ChallengeId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Answer");
+
+                    b.Navigation("DailyChallenge");
+                });
+
+            modelBuilder.Entity("NameTendle.Api.Entities.CompletionHistogramBucket", b =>
+                {
+                    b.HasOne("NameTendle.Api.Entities.DailyChallenge", "DailyChallenge")
+                        .WithMany()
+                        .HasForeignKey("DailyChallengeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DailyChallenge");
+                });
+
             modelBuilder.Entity("NameTendle.Api.Entities.DailyChallenge", b =>
                 {
                     b.HasOne("NameTendle.Api.Entities.Challenge", "Challenge")
@@ -265,6 +401,17 @@ namespace NameTendle.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Challenge");
+                });
+
+            modelBuilder.Entity("NameTendle.Api.Entities.DailyOutcomeStatistic", b =>
+                {
+                    b.HasOne("NameTendle.Api.Entities.DailyChallenge", "DailyChallenge")
+                        .WithMany()
+                        .HasForeignKey("DailyChallengeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DailyChallenge");
                 });
 
             modelBuilder.Entity("NameTendle.Api.Entities.GameSession", b =>
