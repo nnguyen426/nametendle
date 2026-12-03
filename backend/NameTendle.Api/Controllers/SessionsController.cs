@@ -68,34 +68,16 @@ public class SessionsController : ControllerBase
             request.Answer,
             cancellationToken);
 
-        switch (result.Outcome)
-        {
-            case SessionOperationOutcome.Success:
-                return Ok(result.Response);
-
-            case SessionOperationOutcome.SessionNotFound:
-                return InvalidSessionCredential();
-
-            case SessionOperationOutcome.SessionExpired:
-                return Problem(
-                    statusCode: StatusCodes.Status410Gone,
-                    title: "Game session expired",
-                    detail: "This game session is no longer available.");
-
-            default:
-                throw new InvalidOperationException(
-                    "Unknown submission outcome.");
-        }
+        return MapSessionResult(result);
     }
 
     [HttpGet("current")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status410Gone)]
-    public async Task<ActionResult<GameSessionResponse>>
-        GetCurrentSession(
-            [FromHeader(Name = "Authorization")] string? authorization,
-            CancellationToken cancellationToken)
+    public async Task<ActionResult<GameSessionResponse>> GetCurrentSession(
+        [FromHeader(Name = "Authorization")] string? authorization,
+        CancellationToken cancellationToken)
     {
         if (!TryGetSessionId(authorization, out var sessionId))
         {
@@ -106,6 +88,33 @@ public class SessionsController : ControllerBase
             sessionId,
             cancellationToken);
 
+        return MapSessionResult(result);
+    }
+
+    [HttpPost("give-up")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    public async Task<ActionResult<GameSessionResponse>> GiveUp(
+        [FromHeader(Name = "Authorization")] string? authorization,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetSessionId(authorization, out var sessionId))
+        {
+            return InvalidSessionCredential();
+        }
+
+        var result = await _gameSessionService.GiveUpAsync(
+            sessionId,
+            cancellationToken);
+
+        return MapSessionResult(result);
+    }
+
+    private ActionResult<T> MapSessionResult<T>(
+        SessionOperationResult<T> result)
+        where T : class
+    {
         switch (result.Outcome)
         {
             case SessionOperationOutcome.Success:

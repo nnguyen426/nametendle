@@ -221,9 +221,72 @@ public class GameSessionService
             response);
     }
 
-    public async Task<SessionOperationResult<GameSessionResponse>> GetSessionAsync(
+    public Task<SessionOperationResult<GameSessionResponse>> GetSessionAsync(
         Guid sessionId,
         CancellationToken cancellationToken)
+    {
+        return ReadSessionSnapshotAsync(
+            sessionId,
+            cancellationToken);
+    }
+
+    public async Task<SessionOperationResult<GameSessionResponse>> GiveUpAsync(
+        Guid sessionId,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+        var session = await GetSessionForUpdateAsync(
+            sessionId,
+            cancellationToken);
+
+        if (session is null)
+        {
+            return new SessionOperationResult<GameSessionResponse>(
+                SessionOperationOutcome.SessionNotFound);
+        }
+
+        var now = _timeProvider.GetUtcNow();
+
+        if (now >= session.ExpiresAt ||
+            session.Status == GameSessionStatus.Expired)
+        {
+            return new SessionOperationResult<GameSessionResponse>(
+                SessionOperationOutcome.SessionExpired);
+        }
+
+        if (session.Status == GameSessionStatus.Active)
+        {
+            var elapsedMs = CalculateElapsedTimeMs(
+                session.StartedAt,
+                now,
+                session.NormalCompletionMs);
+
+            session.Status = GameSessionStatus.GaveUp;
+
+            session.FinishedAt =
+                session.StartedAt.AddMilliseconds(elapsedMs);
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        var result = await ReadSessionSnapshotAsync(
+            sessionId,
+            cancellationToken,
+            now);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return result;
+    }
+
+    private async Task<SessionOperationResult<GameSessionResponse>> ReadSessionSnapshotAsync(
+        Guid sessionId,
+        CancellationToken cancellationToken,
+        DateTimeOffset? observedAt = null)
     {
         var session = await _dbContext.GameSessions
             .AsSingleQuery()
@@ -256,7 +319,7 @@ public class GameSessionService
                 SessionOperationOutcome.SessionNotFound);
         }
 
-        var now = _timeProvider.GetUtcNow();
+        var now = observedAt ?? _timeProvider.GetUtcNow();
 
         if (now >= session.ExpiresAt ||
             session.Status == GameSessionStatus.Expired)
