@@ -4,6 +4,10 @@ import type { StartGameResponse } from './types/api'
 import { startGame } from './api/nameTendleApi'
 import { ApiError } from './api/ApiError'
 import { useDailyChallenge } from './hooks/useDailyChallenge'
+import {
+  loadGameSettings,
+  saveGameSettings
+} from './storage/gameSettingsStorage'
 import GameHeader from './components/GameHeader/GameHeader'
 import HomeScreen from './components/HomeScreen/HomeScreen'
 import GameScreen from './components/GameScreen/GameScreen'
@@ -15,15 +19,9 @@ interface GameSession {
   readonly displayStartedAt: number
 }
 
-const DEFAULT_SETTINGS: GameSettings = {
-  targetCount: 10,
-  hideTimer: false,
-  darkMode: false
-}
-
 function App() {
   const [settings, setSettings] =
-    useState<GameSettings>(DEFAULT_SETTINGS)
+    useState<GameSettings>(loadGameSettings)
 
   const [session, setSession] =
     useState<GameSession | null>(null)
@@ -44,6 +42,13 @@ function App() {
     document.documentElement.dataset.theme =
       settings.darkMode ? 'dark' : 'light'
   }, [settings.darkMode])
+
+  function handleSettingsChange(
+    nextSettings: GameSettings
+  ) {
+    setSettings(nextSettings)
+    saveGameSettings(nextSettings)
+  }
 
   async function handleStart() {
     if (
@@ -124,7 +129,7 @@ function App() {
                 }
               : undefined
           }
-          onSettingsChange={setSettings}
+          onSettingsChange={handleSettingsChange}
           onStart={() => void handleStart()}
         />
       ) : (
