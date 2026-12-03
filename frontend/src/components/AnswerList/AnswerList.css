@@ -57,6 +57,27 @@
   font-weight: 600;
 }
 
+.answer-popularity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  margin-left: auto;
+  text-align: right;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.answer-popularity-percent {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.answer-popularity-count {
+  font-size: 11px;
+  font-weight: 400;
+}
+
 @keyframes answer-pop {
   0% {
     transform: scale(0.98);
@@ -74,5 +95,16 @@
 @media (prefers-reduced-motion: reduce) {
   .answer-slot--filled {
     animation: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .answer-list.two-columns .answer-slot {
+    flex-wrap: wrap;
+  }
+
+  .answer-list.two-columns .answer-popularity {
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 }

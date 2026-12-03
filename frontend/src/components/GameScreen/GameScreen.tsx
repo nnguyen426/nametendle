@@ -268,7 +268,30 @@ function GameScreen({
       <AnswerList
         acceptedAnswers={acceptedAnswers}
         targetCount={targetCount}
+        isFinished={isFinished}
+        answerPopularity={
+          statisticsState.status === 'ready'
+            ? statisticsState.statistics.answerPopularity
+            : null
+        }
       />
+      {isFinished &&
+        acceptedAnswers.length > 0 &&
+        statisticsState.status === 'loading' && (
+          <p className="game-request-status" role="status">
+            Loading answer popularity...
+          </p>
+        )}
+
+      {isFinished &&
+        acceptedAnswers.length > 0 &&
+        statisticsState.status === 'error' && (
+          <p className="game-request-error" role="status">
+            {statisticsState.canRetry
+              ? 'Answer popularity unavailable. Open results to retry.'
+              : 'Answer popularity is no longer available.'}
+          </p>
+        )}
 
       {gameResult ? (
         <div className="game-outcome">

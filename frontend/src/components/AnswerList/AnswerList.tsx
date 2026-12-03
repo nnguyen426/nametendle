@@ -1,16 +1,32 @@
 import type { Answer } from '../../types/answer'
 import type { TargetCount } from '../../types/game'
+import type { AnswerPopularityResponse } from '../../types/api'
+import { formatPopularity } from '../../utils/formatPopularity'
 import './AnswerList.css'
 
 interface AnswerListProps {
   acceptedAnswers: readonly Answer[]
   targetCount: TargetCount
+  isFinished: boolean
+  answerPopularity: readonly AnswerPopularityResponse[] | null
 }
 
 function AnswerList({
   acceptedAnswers,
-  targetCount
+  targetCount,
+  isFinished,
+  answerPopularity
 }: AnswerListProps) {
+  const popularityById =
+    new Map<string, AnswerPopularityResponse>()
+
+  for (const statistic of answerPopularity ?? []) {
+    popularityById.set(
+      String(statistic.id),
+      statistic
+    )
+  }
+
   return (
     <ol
       className={`answer-list ${
@@ -19,6 +35,10 @@ function AnswerList({
     >
       {Array.from({ length: targetCount }, (_, index) => {
         const acceptedAnswer = acceptedAnswers[index]
+
+        const popularity = acceptedAnswer
+          ? popularityById.get(acceptedAnswer.id)
+          : undefined
 
         return (
           <li
@@ -37,12 +57,41 @@ function AnswerList({
                   {acceptedAnswer.name}
                 </span>
 
-                <span
-                  className="answer-checkmark"
-                  aria-hidden="true"
-                >
-                  ✓
-                </span>
+                {!isFinished ? (
+                  <span
+                    className="answer-checkmark"
+                    aria-hidden="true"
+                  >
+                    ✓
+                  </span>
+                ) : popularity !== undefined ? (
+                  <span className="answer-popularity">
+                    <span className="answer-popularity-percent">
+                      {formatPopularity(
+                        popularity.overallPopularityPercent,
+                        popularity.overallCount
+                      )}
+                    </span>
+
+                    <span
+                      className="answer-popularity-count"
+                      title="Counted game sessions, not necessarily unique players"
+                    >
+                      {popularity.overallCount.toLocaleString()}
+                      {' '}
+                      {popularity.overallCount === 1
+                        ? 'player'
+                        : 'players'}
+                    </span>
+                  </span>
+                ) : (
+                  <span
+                    className="answer-popularity"
+                    aria-label="Popularity unavailable"
+                  >
+                    —
+                  </span>
+                )}
               </>
             ) : (
               <span className="answer-placeholder">—</span>
