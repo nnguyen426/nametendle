@@ -113,6 +113,33 @@
   font-variant-numeric: tabular-nums;
 }
 
+.results-statistics-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 16px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.results-statistics-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 150px;
+  margin-bottom: 16px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.results-statistics-error {
+  margin: 0;
+  color: var(--color-error);
+}
+
 /* Result actions */
 
 .results-actions {

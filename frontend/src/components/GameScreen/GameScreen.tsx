@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Challenge } from '../../types/challenge'
 import type { TargetCount } from '../../types/game'
 import { useGameSession } from '../../hooks/useGameSession'
+import { useGameStatistics } from '../../hooks/useGameStatistics'
 import AnswerInput from '../AnswerInput/AnswerInput'
 import AnswerFeedback from '../AnswerFeedback/AnswerFeedback'
 import type { AnswerFeedbackData } from '../AnswerFeedback/AnswerFeedback'
@@ -51,6 +52,11 @@ function GameScreen({
     challengeNumber: challenge.number,
     startedAt
   })
+
+  const {
+    state: statisticsState,
+    retry: retryStatistics
+  } = useGameStatistics(sessionId, isFinished)
 
   const [answer, setAnswer] = useState('')
 
@@ -312,6 +318,8 @@ function GameScreen({
         <GameResults
           isOpen={resultsVisibility === 'open'}
           result={gameResult}
+          statisticsState={statisticsState}
+          onRetryStatistics={retryStatistics}
           onClose={() => setResultsVisibility('closed')}
           onAfterClose={() => resultsButtonRef.current?.focus()}
         />

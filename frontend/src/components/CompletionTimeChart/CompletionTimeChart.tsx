@@ -1,5 +1,5 @@
 import {
-  createHistogramBuckets,
+  createCompletionChartBuckets,
   getHistogramBucketIndex
 } from '../../utils/histogram'
 import './CompletionTimeChart.css'
@@ -7,19 +7,20 @@ import './CompletionTimeChart.css'
 interface CompletionTimeChartProps {
   counts: readonly number[]
   bucketSizeMs: number
+  unfinishedCount: number
   elapsedTimeMs: number | null
-  isPreview?: boolean
 }
 
 function CompletionTimeChart({
   counts,
   bucketSizeMs,
-  elapsedTimeMs,
-  isPreview = false
+  unfinishedCount,
+  elapsedTimeMs
 }: CompletionTimeChartProps) {
-  const buckets = createHistogramBuckets(
+  const buckets = createCompletionChartBuckets(
     counts,
-    bucketSizeMs
+    bucketSizeMs,
+    unfinishedCount
   )
 
   if (buckets === null) {
@@ -30,20 +31,31 @@ function CompletionTimeChart({
     )
   }
 
-  const playerBucketIndex = getHistogramBucketIndex(
-    elapsedTimeMs,
-    bucketSizeMs,
-    buckets.length
-  )
+  if (buckets.every(bucket => bucket.count === 0)) {
+    return (
+      <p className="completion-chart-note">
+        No finalized outcomes yet.
+      </p>
+    )
+  }
+
+  const playerBucketIndex =
+    elapsedTimeMs === null
+      ? counts.length
+      : getHistogramBucketIndex(
+          elapsedTimeMs,
+          bucketSizeMs,
+          counts.length
+        )
 
   const playerBucket =
     playerBucketIndex === null
       ? null
-      : buckets[playerBucketIndex]
+      : buckets[playerBucketIndex] ?? null
 
   const chartDescription = buckets
-    .map((bucket) =>
-      `${bucket.label}: ${bucket.count} players`
+    .map(bucket =>
+      `${bucket.label}: ${bucket.count} sessions`
     )
     .join('; ')
 
@@ -52,26 +64,36 @@ function CompletionTimeChart({
       className="completion-chart"
       aria-label="Completion time distribution"
     >
-      {isPreview && (
-        <figcaption className="completion-chart-preview">
-          Preview · Sample data
-        </figcaption>
-      )}
-
       <div
         className="completion-chart-columns"
         role="img"
         aria-label={chartDescription}
       >
-        {buckets.map((bucket) => {
+        {buckets.map(bucket => {
           const isPlayerBucket =
             bucket.index === playerBucketIndex
 
+          const isUnfinished =
+            bucket.index === counts.length
+
+          const isOverflow =
+            bucket.index === counts.length - 1
+
+          const columnClassName = [
+            'completion-chart-column',
+            isUnfinished
+              ? 'completion-chart-column--unfinished'
+              : '',
+            isOverflow
+              ? 'completion-chart-column--overflow'
+              : ''
+          ].filter(Boolean).join(' ')
+
           return (
             <div
-              className="completion-chart-column"
+              className={columnClassName}
               key={bucket.index}
-              title={`${bucket.label}: ${bucket.count} players`}
+              title={`${bucket.label}: ${bucket.count} sessions`}
             >
               <div
                 className={`completion-chart-bar ${
@@ -108,14 +130,14 @@ function CompletionTimeChart({
           />
 
           <span>
-            Your interval: {playerBucket.label}
+            {elapsedTimeMs === null
+              ? 'Your outcome: Unfinished'
+              : `Your interval: ${playerBucket.label}`}
           </span>
         </div>
       ) : (
         <p className="completion-chart-note">
-          {elapsedTimeMs === null
-            ? 'Only completed games are included in the comparison.'
-            : 'Your completion time is unavailable.'}
+          Your completion time is unavailable.
         </p>
       )}
     </figure>

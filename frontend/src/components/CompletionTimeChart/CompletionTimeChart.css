@@ -2,12 +2,6 @@
   margin: 0 0 24px;
 }
 
-.completion-chart-preview {
-  margin: 4px 0 0;
-  color: var(--color-text-muted);
-  font-size: 12px;
-}
-
 .completion-chart-columns {
   display: flex;
   gap: 4px;
@@ -22,6 +16,17 @@
   align-items: flex-end;
   flex: 1;
   min-width: 0;
+}
+
+.completion-chart-column--unfinished {
+  margin-left: 12px;
+}
+
+.completion-chart-column--overflow
+  .completion-chart-axis-label {
+  left: auto;
+  right: 0;
+  transform: none;
 }
 
 .completion-chart-bar {

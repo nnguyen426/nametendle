@@ -3,7 +3,7 @@ import type { GameResult } from '../../types/game'
 import { formatElapsedTime } from '../../utils/formatElapsedTime'
 import { formatShareResults } from '../../utils/formatShareResults'
 import { copyToClipboard } from '../../utils/copyToClipboard'
-import { sampleCompletionHistograms } from '../../data/sampleCompletionHistogram'
+import type { GameStatisticsState } from '../../hooks/useGameStatistics'
 import Modal from '../Modal/Modal'
 import CompletionTimeChart from '../CompletionTimeChart/CompletionTimeChart'
 import './GameResults.css'
@@ -11,6 +11,8 @@ import './GameResults.css'
 interface GameResultsProps {
   isOpen: boolean
   result: GameResult
+  statisticsState: GameStatisticsState
+  onRetryStatistics: () => void
   onClose: () => void
   onAfterClose: () => void
 }
@@ -24,6 +26,8 @@ const COPY_FEEDBACK_DURATION_MS = 2000
 function GameResults({
   isOpen,
   result,
+  statisticsState,
+  onRetryStatistics,
   onClose,
   onAfterClose
 }: GameResultsProps) {
@@ -56,7 +60,10 @@ function GameResults({
       ? normalCompletionTimeMs
       : hardCompletionTimeMs
 
-  const histogram = sampleCompletionHistograms[chartMode]
+  const histogram =
+    statisticsState.status === 'ready'
+      ? statisticsState.statistics[chartMode]
+      : null
 
   useEffect(() => {
     if (copyStatus !== 'copied') {
@@ -177,12 +184,57 @@ function GameResults({
             </>
           )}
 
-          <CompletionTimeChart
-            counts={histogram.counts}
-            bucketSizeMs={histogram.bucketSizeMs}
-            elapsedTimeMs={selectedCompletionTimeMs}
-            isPreview
-          />
+          {histogram !== null ? (
+            <>
+              <CompletionTimeChart
+                counts={histogram.counts}
+                bucketSizeMs={histogram.bucketSizeMs}
+                unfinishedCount={histogram.unfinishedCount}
+                elapsedTimeMs={selectedCompletionTimeMs}
+              />
+
+              <div className="results-statistics-summary">
+                <span>
+                  {histogram.completedCount.toLocaleString()} completed
+                  {' · '}
+                  {histogram.unfinishedCount.toLocaleString()} unfinished
+                </span>
+
+                <span>
+                  Completion rate:{' '}
+                  {histogram.completionRatePercent === null
+                    ? '—'
+                    : `${histogram.completionRatePercent.toFixed(1)}%`}
+                </span>
+              </div>
+            </>
+          ) : statisticsState.status === 'error' ? (
+            <div className="results-statistics-state">
+              <p
+                className="results-statistics-error"
+                role="alert"
+              >
+                {statisticsState.message}
+              </p>
+
+              {statisticsState.canRetry && (
+                <button
+                  type="button"
+                  className="button button--secondary button--pressable"
+                  onClick={onRetryStatistics}
+                >
+                  Retry statistics
+                </button>
+              )}
+            </div>
+          ) : (
+            <div
+              className="results-statistics-state"
+              role="status"
+            >
+              Loading statistics...
+            </div>
+          )}
         </section>
 
         <div className="results-actions">

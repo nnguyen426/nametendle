@@ -1,6 +1,6 @@
 import { formatElapsedTime } from './formatElapsedTime'
 
-interface HistogramBucket {
+interface CompletionChartBucket {
   readonly index: number
   readonly count: number
   readonly label: string
@@ -46,22 +46,25 @@ function formatBucketTime(milliseconds: number): string {
   return formatElapsedTime(milliseconds).slice(0, -3)
 }
 
-export function createHistogramBuckets(
+export function createCompletionChartBuckets(
   counts: readonly number[],
-  bucketSizeMs: number
-): readonly HistogramBucket[] | null {
+  bucketSizeMs: number,
+  unfinishedCount: number
+): readonly CompletionChartBucket[] | null {
   if (
     !isValidBucketConfiguration(bucketSizeMs, counts.length) ||
     counts.some(
-      (count) => !Number.isSafeInteger(count) || count < 0
-    )
+      count => !Number.isSafeInteger(count) || count < 0
+    ) ||
+    !Number.isSafeInteger(unfinishedCount) ||
+    unfinishedCount < 0
   ) {
     return null
   }
 
   const maxCount = counts.reduce(
     (maximum, count) => Math.max(maximum, count),
-    1
+    Math.max(1, unfinishedCount)
   )
 
   const lastBucketIndex = counts.length - 1
@@ -73,7 +76,7 @@ export function createHistogramBuckets(
     lastBucketIndex
   ])
 
-  return counts.map((count, index) => {
+  const timeBuckets = counts.map((count, index) => {
     const lowerBound = index * bucketSizeMs
     const upperBound = lowerBound + bucketSizeMs
     const isOverflow = index === lastBucketIndex
@@ -96,4 +99,15 @@ export function createHistogramBuckets(
       heightPercentage: (count / maxCount) * 100
     }
   })
+
+  const unfinishedBucket: CompletionChartBucket = {
+    index: counts.length,
+    count: unfinishedCount,
+    label: 'Unfinished',
+    axisLabel: 'DNF',
+    heightPercentage:
+      (unfinishedCount / maxCount) * 100
+  }
+
+  return [...timeBuckets, unfinishedBucket]
 }
