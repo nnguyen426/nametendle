@@ -1,6 +1,6 @@
 namespace NameTendle.Api.Models.GameSessions;
 
-public enum SubmitAnswerOutcome
+public enum SessionOperationOutcome
 {
     Success = 0,
     SessionNotFound = 1,

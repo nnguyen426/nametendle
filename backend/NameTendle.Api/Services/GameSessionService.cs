@@ -94,7 +94,7 @@ public class GameSessionService
             ExpiresAt: session.ExpiresAt);
     }
 
-    public async Task<SubmitAnswerResult> SubmitAnswerAsync(
+    public async Task<SessionOperationResult<SubmitAnswerResponse>> SubmitAnswerAsync(
         Guid sessionId,
         string input,
         CancellationToken cancellationToken)
@@ -110,8 +110,8 @@ public class GameSessionService
 
         if (session is null)
         {
-            return new SubmitAnswerResult(
-                SubmitAnswerOutcome.SessionNotFound);
+            return new SessionOperationResult<SubmitAnswerResponse>(
+                SessionOperationOutcome.SessionNotFound);
         }
 
         var now = _timeProvider.GetUtcNow();
@@ -119,8 +119,8 @@ public class GameSessionService
         if (now >= session.ExpiresAt ||
             session.Status == GameSessionStatus.Expired)
         {
-            return new SubmitAnswerResult(
-                SubmitAnswerOutcome.SessionExpired);
+            return new SessionOperationResult<SubmitAnswerResponse>(
+                SessionOperationOutcome.SessionExpired);
         }
 
         var acceptedAnswers = await _dbContext.SessionAnswers
@@ -137,12 +137,13 @@ public class GameSessionService
             var closedResponse = CreateSubmissionResponse(
                 "closed",
                 session,
-                acceptedAnswers);
+                acceptedAnswers,
+                now);
 
             await transaction.CommitAsync(cancellationToken);
 
-            return new SubmitAnswerResult(
-                SubmitAnswerOutcome.Success,
+            return new SessionOperationResult<SubmitAnswerResponse>(
+                SessionOperationOutcome.Success,
                 closedResponse);
         }
 
@@ -210,12 +211,83 @@ public class GameSessionService
         var response = CreateSubmissionResponse(
             submissionStatus,
             session,
-            acceptedAnswers);
+            acceptedAnswers,
+            _timeProvider.GetUtcNow());
 
         await transaction.CommitAsync(cancellationToken);
 
-        return new SubmitAnswerResult(
-            SubmitAnswerOutcome.Success,
+        return new SessionOperationResult<SubmitAnswerResponse>(
+            SessionOperationOutcome.Success,
+            response);
+    }
+
+    public async Task<SessionOperationResult<GameSessionResponse>> GetSessionAsync(
+        Guid sessionId,
+        CancellationToken cancellationToken)
+    {
+        var session = await _dbContext.GameSessions
+            .AsSingleQuery()
+            .Where(session => session.Id == sessionId)
+            .Select(session => new
+            {
+                session.DailyChallenge.Number,
+                session.DailyChallenge.Challenge.Prompt,
+                session.Status,
+                session.TargetCount,
+                session.StartedAt,
+                session.ExpiresAt,
+                session.FinishedAt,
+                session.NormalCompletionMs,
+                session.HardCompletionMs,
+
+                AcceptedAnswers = session.AcceptedAnswers
+                    .OrderBy(answer => answer.Position)
+                    .Select(answer => new AcceptedAnswerResponse(
+                        answer.AnswerId,
+                        answer.Answer.DisplayName,
+                        answer.Position))
+                    .ToList()
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (session is null)
+        {
+            return new SessionOperationResult<GameSessionResponse>(
+                SessionOperationOutcome.SessionNotFound);
+        }
+
+        var now = _timeProvider.GetUtcNow();
+
+        if (now >= session.ExpiresAt ||
+            session.Status == GameSessionStatus.Expired)
+        {
+            return new SessionOperationResult<GameSessionResponse>(
+                SessionOperationOutcome.SessionExpired);
+        }
+
+        var elapsedTimeMs = GetSessionElapsedTimeMs(
+            session.Status,
+            session.StartedAt,
+            session.FinishedAt,
+            session.NormalCompletionMs,
+            session.HardCompletionMs,
+            now);
+
+        var response = new GameSessionResponse(
+            ChallengeNumber: session.Number,
+            Prompt: session.Prompt,
+            SessionStatus: GetSessionStatusName(session.Status),
+            TargetCount: session.TargetCount,
+            StartedAt: session.StartedAt,
+            ExpiresAt: session.ExpiresAt,
+            AcceptedAnswers: session.AcceptedAnswers.AsReadOnly(),
+            ElapsedTimeMs: elapsedTimeMs,
+            NormalCompletionTimeMs: session.NormalCompletionMs,
+            HardCompletionTimeMs: session.HardCompletionMs,
+            FinishedAt: session.FinishedAt);
+
+        return new SessionOperationResult<GameSessionResponse>(
+            SessionOperationOutcome.Success,
             response);
     }
 
@@ -236,21 +308,29 @@ public class GameSessionService
         return sessions.SingleOrDefault();
     }
 
+    private static string GetSessionStatusName(
+        GameSessionStatus status)
+    {
+        return status switch
+        {
+            GameSessionStatus.Active => "active",
+            GameSessionStatus.Completed => "completed",
+            GameSessionStatus.GaveUp => "gave-up",
+            GameSessionStatus.Expired => "expired",
+            _ => throw new InvalidOperationException(
+                "Unknown game session status.")
+        };
+    }
+
     private static void RecordCompletionMilestones(
         GameSession session,
         int correctCount,
         DateTimeOffset now)
     {
-        var elapsedMs = Math.Max(
-            0L,
-            (long)(now - session.StartedAt).TotalMilliseconds);
-
-        if (session.NormalCompletionMs.HasValue)
-        {
-            elapsedMs = Math.Max(
-                elapsedMs,
-                session.NormalCompletionMs.Value);
-        }
+        var elapsedMs = CalculateElapsedTimeMs(
+            session.StartedAt,
+            now,
+            session.NormalCompletionMs);
 
         if (correctCount == 10 &&
             session.NormalCompletionMs is null)
@@ -274,26 +354,67 @@ public class GameSessionService
         }
     }
 
+    private static long GetSessionElapsedTimeMs(
+        GameSessionStatus status,
+        DateTimeOffset startedAt,
+        DateTimeOffset? finishedAt,
+        long? normalCompletionMs,
+        long? hardCompletionMs,
+        DateTimeOffset now)
+    {
+        if (status == GameSessionStatus.Completed)
+        {
+            return hardCompletionMs
+                ?? normalCompletionMs
+                ?? throw new InvalidOperationException(
+                    "A completed session must have a completion time.");
+        }
+
+        return CalculateElapsedTimeMs(
+            startedAt,
+            finishedAt ?? now,
+            normalCompletionMs);
+    }
+
+    private static long CalculateElapsedTimeMs(
+        DateTimeOffset startedAt,
+        DateTimeOffset endAt,
+        long? normalCompletionMs)
+    {
+        var elapsedMs = Math.Max(
+            0L,
+            (long)(endAt - startedAt).TotalMilliseconds);
+
+        if (normalCompletionMs.HasValue)
+        {
+            elapsedMs = Math.Max(
+                elapsedMs,
+                normalCompletionMs.Value);
+        }
+
+        return elapsedMs;
+    }
+
     private static SubmitAnswerResponse CreateSubmissionResponse(
         string submissionStatus,
         GameSession session,
-        List<AcceptedAnswerResponse> acceptedAnswers)
+        List<AcceptedAnswerResponse> acceptedAnswers,
+        DateTimeOffset now)
     {
-        var sessionStatus = session.Status switch
-        {
-            GameSessionStatus.Active => "active",
-            GameSessionStatus.Completed => "completed",
-            GameSessionStatus.GaveUp => "gave-up",
-            GameSessionStatus.Expired => "expired",
-            _ => throw new InvalidOperationException(
-                "Unknown game session status.")
-        };
+        var elapsedTimeMs = GetSessionElapsedTimeMs(
+            session.Status,
+            session.StartedAt,
+            session.FinishedAt,
+            session.NormalCompletionMs,
+            session.HardCompletionMs,
+            now);
 
         return new SubmitAnswerResponse(
             Status: submissionStatus,
-            SessionStatus: sessionStatus,
+            SessionStatus: GetSessionStatusName(session.Status),
             TargetCount: session.TargetCount,
             AcceptedAnswers: acceptedAnswers.AsReadOnly(),
+            ElapsedTimeMs: elapsedTimeMs,
             NormalCompletionTimeMs: session.NormalCompletionMs,
             HardCompletionTimeMs: session.HardCompletionMs,
             FinishedAt: session.FinishedAt);

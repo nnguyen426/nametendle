@@ -58,19 +58,7 @@ public class SessionsController : ControllerBase
         [FromBody] SubmitAnswerRequest request,
         CancellationToken cancellationToken)
     {
-        if (!AuthenticationHeaderValue.TryParse(
-                authorization,
-                out var credential) ||
-            credential is null ||
-            !string.Equals(
-                credential.Scheme,
-                "Bearer",
-                StringComparison.OrdinalIgnoreCase) ||
-            !Guid.TryParseExact(
-                credential.Parameter,
-                "D",
-                out var sessionId) ||
-            sessionId == Guid.Empty)
+        if (!TryGetSessionId(authorization, out var sessionId))
         {
             return InvalidSessionCredential();
         }
@@ -82,13 +70,13 @@ public class SessionsController : ControllerBase
 
         switch (result.Outcome)
         {
-            case SubmitAnswerOutcome.Success:
+            case SessionOperationOutcome.Success:
                 return Ok(result.Response);
 
-            case SubmitAnswerOutcome.SessionNotFound:
+            case SessionOperationOutcome.SessionNotFound:
                 return InvalidSessionCredential();
 
-            case SubmitAnswerOutcome.SessionExpired:
+            case SessionOperationOutcome.SessionExpired:
                 return Problem(
                     statusCode: StatusCodes.Status410Gone,
                     title: "Game session expired",
@@ -98,6 +86,65 @@ public class SessionsController : ControllerBase
                 throw new InvalidOperationException(
                     "Unknown submission outcome.");
         }
+    }
+
+    [HttpGet("current")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status410Gone)]
+    public async Task<ActionResult<GameSessionResponse>>
+        GetCurrentSession(
+            [FromHeader(Name = "Authorization")] string? authorization,
+            CancellationToken cancellationToken)
+    {
+        if (!TryGetSessionId(authorization, out var sessionId))
+        {
+            return InvalidSessionCredential();
+        }
+
+        var result = await _gameSessionService.GetSessionAsync(
+            sessionId,
+            cancellationToken);
+
+        switch (result.Outcome)
+        {
+            case SessionOperationOutcome.Success:
+                return Ok(result.Response);
+
+            case SessionOperationOutcome.SessionNotFound:
+                return InvalidSessionCredential();
+
+            case SessionOperationOutcome.SessionExpired:
+                return Problem(
+                    statusCode: StatusCodes.Status410Gone,
+                    title: "Game session expired",
+                    detail: "This game session is no longer available.");
+
+            default:
+                throw new InvalidOperationException(
+                    "Unknown session operation outcome.");
+        }
+    }
+
+    private static bool TryGetSessionId(
+        string? authorization,
+        out Guid sessionId)
+    {
+        sessionId = Guid.Empty;
+
+        return AuthenticationHeaderValue.TryParse(
+                authorization,
+                out var credential) &&
+            credential is not null &&
+            string.Equals(
+                credential.Scheme,
+                "Bearer",
+                StringComparison.OrdinalIgnoreCase) &&
+            Guid.TryParseExact(
+                credential.Parameter,
+                "D",
+                out sessionId) &&
+            sessionId != Guid.Empty;
     }
 
     private ObjectResult InvalidSessionCredential()

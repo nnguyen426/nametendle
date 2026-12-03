@@ -1,7 +1,7 @@
 @HostAddress = https://localhost:7201
 @ChallengeNumber = 1
 # @SessionId = REPLACE_WITH_SESSION_ID
-@SessionId = 20c77d7b-9263-406d-93d9-ea50d3321a91
+@SessionId = 8bb92997-6527-4c2f-a834-a0f0343c7667
 
 ### Retrieve today's challenge metadata
 
@@ -77,7 +77,7 @@ Content-Type: application/json
 Accept: application/json
 
 {
-    "answer": "piano"
+    "answer": "sax"
 }
 
 ###
@@ -126,5 +126,28 @@ Content-Type: application/json
 {
     "answer": "Piano"
 }
+
+###
+
+### Retrieve current game session
+
+GET {{HostAddress}}/api/sessions/current
+Authorization: Bearer {{SessionId}}
+Accept: application/json
+
+###
+
+### Retrieve session without credentials
+
+GET {{HostAddress}}/api/sessions/current
+Accept: application/json
+
+###
+
+### Retrieve nonexistent session
+
+GET {{HostAddress}}/api/sessions/current
+Authorization: Bearer 11111111-1111-4111-8111-111111111111
+Accept: application/json
 
 ###
