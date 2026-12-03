@@ -318,6 +318,7 @@ function GameScreen({
         <GameResults
           isOpen={resultsVisibility === 'open'}
           result={gameResult}
+          prompt={challenge.prompt}
           statisticsState={statisticsState}
           onRetryStatistics={retryStatistics}
           onClose={() => setResultsVisibility('closed')}

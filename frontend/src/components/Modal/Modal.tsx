@@ -11,6 +11,8 @@ interface ModalProps {
   isOpen: boolean
   title: string
   headingIcon?: ReactNode
+  viewKey?: string
+  className?: string
   children: ReactNode
   onClose: () => void
   onAfterClose?: () => void
@@ -25,11 +27,14 @@ function Modal({
   isOpen,
   title,
   headingIcon,
+  viewKey,
+  className,
   children,
   onClose,
   onAfterClose
 }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
   const titleId = useId()
 
   const notifyAfterClose = useEffectEvent(() => {
@@ -91,6 +96,24 @@ function Modal({
     }
   }, [isOpen])
 
+  useLayoutEffect(() => {
+    if (!isOpen || viewKey === undefined) {
+      return
+    }
+
+    const dialog = dialogRef.current
+
+    if (!dialog?.open) {
+      return
+    }
+
+    titleRef.current?.focus({
+      preventScroll: true
+    })
+
+    dialog.scrollTop = 0
+  }, [isOpen, viewKey])
+
   function handleCloseRequest() {
     if (isOpen) {
       onClose()
@@ -100,7 +123,7 @@ function Modal({
   return (
     <dialog
       ref={dialogRef}
-      className="modal-dialog"
+      className={`modal-dialog${className ? ` ${className}` : ''}`}
       aria-labelledby={titleId}
       data-closing={isOpen ? undefined : ''}
       onCancel={(event) => {
@@ -126,15 +149,22 @@ function Modal({
           ×
         </button>
 
-        <header className="modal-header">
-          {headingIcon}
+        <div className="modal-view" key={viewKey}>
+          <header className="modal-header">
+            {headingIcon}
 
-          <h2 id={titleId} className="modal-title">
-            {title}
-          </h2>
-        </header>
+            <h2
+              ref={titleRef}
+              id={titleId}
+              className="modal-title"
+              tabIndex={-1}
+            >
+              {title}
+            </h2>
+          </header>
 
-        {children}
+          {children}
+        </div>
       </div>
     </dialog>
   )
