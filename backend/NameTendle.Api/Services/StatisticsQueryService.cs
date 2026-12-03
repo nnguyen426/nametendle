@@ -11,6 +11,8 @@ namespace NameTendle.Api.Services;
 
 public class StatisticsQueryService
 {
+    private const int RankedAnswerLimit = 5;
+
     private readonly NameTendleDbContext _dbContext;
     private readonly TimeProvider _timeProvider;
 
@@ -126,17 +128,75 @@ public class StatisticsQueryService
             normalHistogram.CompletedCount,
             hardHistogram.CompletedCount);
 
+        var mostCommonAnswers = await GetRankedAnswersAsync(
+            session.DailyChallengeId,
+            normalHistogram.CompletedCount,
+            mostCommon: true,
+            cancellationToken: cancellationToken);
+
+        var rarestAnswers = await GetRankedAnswersAsync(
+            session.DailyChallengeId,
+            normalHistogram.CompletedCount,
+            mostCommon: false,
+            cancellationToken: cancellationToken);
+
         var response = new SessionStatisticsResponse(
             ChallengeNumber: session.Number,
             Normal: normalHistogram,
             Hard: hardHistogram,
-            AnswerPopularity: answerPopularity);
+            AnswerPopularity: answerPopularity,
+            MostCommonAnswers: mostCommonAnswers,
+            RarestAnswers: rarestAnswers);
 
         await transaction.CommitAsync(cancellationToken);
 
         return new SessionOperationResult<SessionStatisticsResponse>(
             SessionOperationOutcome.Success,
             response);
+    }
+
+    private async Task<IReadOnlyList<RankedAnswerResponse>> GetRankedAnswersAsync(
+        int dailyChallengeId,
+        long normalCompletions,
+        bool mostCommon,
+        CancellationToken cancellationToken)
+    {
+        var query = _dbContext.AnswerStatistics
+            .AsNoTracking()
+            .Where(statistic =>
+                statistic.DailyChallengeId == dailyChallengeId &&
+                statistic.OverallCount > 0);
+
+        var orderedQuery = mostCommon
+            ? query.OrderByDescending(
+                statistic => statistic.OverallCount)
+            : query.OrderBy(
+                statistic => statistic.OverallCount);
+
+        var rows = await orderedQuery
+            .ThenBy(statistic => statistic.Answer.DisplayName)
+            .ThenBy(statistic => statistic.AnswerId)
+            .Take(RankedAnswerLimit)
+            .Select(statistic => new
+            {
+                statistic.AnswerId,
+                statistic.Answer.DisplayName,
+                statistic.OverallCount
+            })
+            .ToListAsync(cancellationToken);
+
+        var results = rows
+            .Select(row => new RankedAnswerResponse(
+                Id: row.AnswerId,
+                Name: row.DisplayName,
+                OverallCount: row.OverallCount,
+                OverallPopularityPercent:
+                    StatisticsRules.CalculatePercentage(
+                        row.OverallCount,
+                        normalCompletions)))
+            .ToArray();
+
+        return Array.AsReadOnly(results);
     }
 
     private static CompletionHistogramResponse BuildHistogram(
