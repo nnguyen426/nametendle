@@ -4,16 +4,39 @@ import './HomeScreen.css'
 
 interface HomeScreenProps {
   settings: GameSettings
+  challengeAvailable: boolean
+  isLoadingChallenge: boolean
+  isStarting: boolean
+  errorMessage: string | null
+  onRetry?: () => void
   onSettingsChange: (settings: GameSettings) => void
   onStart: () => void
 }
 
 function HomeScreen({
   settings,
+  challengeAvailable,
+  isLoadingChallenge,
+  isStarting,
+  errorMessage,
+  onRetry,
   onSettingsChange,
   onStart
 }: HomeScreenProps) {
   const isHardMode = settings.targetCount === 20
+
+  const startDisabled =
+    !challengeAvailable || isStarting
+
+  const startLabel = isStarting
+    ? 'Starting game...'
+    : isLoadingChallenge
+      ? 'Loading challenge...'
+      : !challengeAvailable
+        ? 'Challenge unavailable'
+        : isHardMode
+          ? 'Start Hard Mode'
+          : 'Start Game'
 
   return (
     <main className="home-screen">
@@ -55,6 +78,7 @@ function HomeScreen({
           label="Hard Mode"
           description="Name 20 answers instead of 10."
           checked={isHardMode}
+          disabled={isStarting}
           onChange={(checked) =>
             onSettingsChange({
               ...settings,
@@ -72,6 +96,7 @@ function HomeScreen({
           label="Hide Timer"
           description="Hide the timer while playing."
           checked={settings.hideTimer}
+          disabled={isStarting}
           onChange={(checked) =>
             onSettingsChange({
               ...settings,
@@ -89,6 +114,7 @@ function HomeScreen({
           label="Dark Mode"
           description="Use a darker colour theme."
           checked={settings.darkMode}
+          disabled={isStarting}
           onChange={(checked) =>
             onSettingsChange({
               ...settings,
@@ -105,14 +131,35 @@ function HomeScreen({
         <button
           type="button"
           className="button button--primary button--full-width button--pressable home-start-button"
+          disabled={startDisabled}
           onClick={onStart}
         >
-          {isHardMode ? 'Start Hard Mode' : 'Start Game'}
+          {startLabel}
         </button>
 
-        <p className="home-start-hint">
-          Your timer begins when you press Start.
+        <p className="home-start-hint" role="status">
+          {isStarting
+            ? 'Connecting to the server...'
+            : isLoadingChallenge
+              ? 'Retrieving today\'s challenge...'
+              : 'Your timer begins when the server starts your game.'}
         </p>
+
+        {errorMessage !== null && (
+          <p className="home-start-error" role="alert">
+            {errorMessage}
+          </p>
+        )}
+
+        {onRetry && (
+          <button
+            type="button"
+            className="button button--secondary button--full-width home-retry-button"
+            onClick={onRetry}
+          >
+            Try again
+          </button>
+        )}
       </section>
     </main>
   )

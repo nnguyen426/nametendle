@@ -97,6 +97,16 @@
   font-size: 13px;
 }
 
+.home-start-error {
+  margin: 12px 0 0;
+  color: var(--color-error);
+  font-size: 14px;
+}
+
+.home-retry-button {
+  margin-top: 12px;
+}
+
 /* Theme transitions */
 
 .home-icon-tile,

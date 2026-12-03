@@ -86,3 +86,8 @@
     transition: none;
   }
 }
+
+.toggle-switch:has(input:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}

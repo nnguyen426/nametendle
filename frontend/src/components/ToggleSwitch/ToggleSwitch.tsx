@@ -5,6 +5,7 @@ interface ToggleSwitchProps {
   label: string
   description: string
   checked: boolean
+  disabled?: boolean
   onChange: (checked: boolean) => void
 }
 
@@ -12,6 +13,7 @@ function ToggleSwitch({
   label,
   description,
   checked,
+  disabled = false,
   onChange
 }: ToggleSwitchProps) {
   const labelId = useId()
@@ -40,6 +42,7 @@ function ToggleSwitch({
           type="checkbox"
           role="switch"
           checked={checked}
+          disabled={disabled}
           onChange={(event) => onChange(event.target.checked)}
           aria-labelledby={labelId}
           aria-describedby={descriptionId}
