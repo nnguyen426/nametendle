@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getCurrentSession } from '../api/nameTendleApi'
 import { ApiError } from '../api/ApiError'
+import { recordGameProgress } from '../storage/gameHistoryStorage'
 import type { GameSessionResponse } from '../types/api'
 
 type SessionRecoveryState =
@@ -50,6 +51,8 @@ export function useSessionRecovery() {
           setState({ status: 'none' })
           return
         }
+
+        void recordGameProgress(session, session)
 
         setState({
           status: 'ready',

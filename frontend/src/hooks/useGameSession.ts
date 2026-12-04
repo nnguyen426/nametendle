@@ -2,6 +2,8 @@ import { useRef, useState } from 'react'
 import type { AcceptedAnswer } from '../types/answer'
 import type { GameResult } from '../types/game'
 import type { SessionProgressResponse } from '../types/api'
+import type { HistorySession } from '../types/history'
+import { recordGameProgress } from '../storage/gameHistoryStorage'
 import {
   submitAnswer as submitAnswerRequest,
   giveUp as giveUpRequest,
@@ -14,6 +16,7 @@ interface UseGameSessionOptions {
   challengeNumber: number
   startedAt: number
   initialProgress: SessionProgressResponse | null
+  historySession: HistorySession
 }
 
 interface GameSessionState {
@@ -73,7 +76,8 @@ export function useGameSession({
   sessionKey,
   challengeNumber,
   startedAt,
-  initialProgress
+  initialProgress,
+  historySession
 }: UseGameSessionOptions) {
   const [session, setSession] =
     useState<GameSessionState>(() =>
@@ -138,6 +142,11 @@ export function useGameSession({
   ) {
     if (progress.sessionStatus === 'expired') {
       markUnavailable()
+    } else {
+      void recordGameProgress(
+        historySession,
+        progress
+      )
     }
 
     setSession(

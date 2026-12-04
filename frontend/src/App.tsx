@@ -1,4 +1,9 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState
+} from 'react'
 import type { GameSettings } from './types/game'
 import type {
   StartGameResponse,
@@ -12,6 +17,10 @@ import {
   loadGameSettings,
   saveGameSettings
 } from './storage/gameSettingsStorage'
+import {
+  recordGameProgress,
+  refreshGameHistory
+} from './storage/gameHistoryStorage'
 import GameHeader from './components/GameHeader/GameHeader'
 import HomeScreen from './components/HomeScreen/HomeScreen'
 import GameScreen from './components/GameScreen/GameScreen'
@@ -82,6 +91,14 @@ function App() {
       settings.darkMode ? 'dark' : 'light'
   }, [settings.darkMode])
 
+  useEffect(() => {
+    if (challengeState.status === 'ready') {
+      void refreshGameHistory(
+        challengeState.challenge.scheduledDate
+      )
+    }
+  }, [challengeState])
+
   function handleSettingsChange(
     nextSettings: GameSettings
   ) {
@@ -135,6 +152,8 @@ function App() {
             createSession
           )
         : await createSession()
+
+      void recordGameProgress(response)
 
       setStartedSession({
         settings: selectedSettings,
@@ -215,6 +234,7 @@ function App() {
           hideTimer={session.settings.hideTimer}
           startedAt={session.displayStartedAt}
           initialProgress={session.initialProgress}
+          historySession={session.response}
         />
       )}
     </div>

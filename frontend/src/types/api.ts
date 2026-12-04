@@ -15,6 +15,7 @@ export type SubmissionStatus =
 
 export interface ChallengeMetadataResponse {
   readonly number: number
+  readonly scheduledDate: string
 }
 
 export interface StartGameRequest {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Challenge } from '../../types/challenge'
 import type { TargetCount } from '../../types/game'
 import type { SessionProgressResponse } from '../../types/api'
+import type { HistorySession } from '../../types/history'
 import { useGameSession } from '../../hooks/useGameSession'
 import { useGameStatistics } from '../../hooks/useGameStatistics'
 import AnswerInput from '../AnswerInput/AnswerInput'
@@ -21,6 +22,7 @@ interface GameScreenProps {
   hideTimer: boolean
   startedAt: number
   initialProgress: SessionProgressResponse | null
+  historySession: HistorySession
 }
 
 type ResultsVisibility = 'pending' | 'open' | 'closed'
@@ -34,7 +36,8 @@ function GameScreen({
   targetCount,
   hideTimer,
   startedAt,
-  initialProgress
+  initialProgress,
+  historySession
 }: GameScreenProps) {
   const {
     acceptedAnswers,
@@ -54,7 +57,8 @@ function GameScreen({
   sessionKey,
   challengeNumber: challenge.number,
   startedAt,
-  initialProgress
+  initialProgress,
+  historySession
 })
 
   const {

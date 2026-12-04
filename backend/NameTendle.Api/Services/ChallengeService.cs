@@ -27,7 +27,8 @@ public class ChallengeService
             .Where(dailyChallenge =>
                 dailyChallenge.ScheduledDate == today)
             .Select(dailyChallenge => new ChallengeMetadataResponse(
-                dailyChallenge.Number))
+                dailyChallenge.Number,
+                dailyChallenge.ScheduledDate))
             .SingleOrDefaultAsync(cancellationToken);
     }
 }
