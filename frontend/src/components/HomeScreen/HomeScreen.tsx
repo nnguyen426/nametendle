@@ -6,6 +6,7 @@ interface HomeScreenProps {
   settings: GameSettings
   challengeAvailable: boolean
   isLoadingChallenge: boolean
+  isCheckingSession: boolean
   isStarting: boolean
   errorMessage: string | null
   onRetry?: () => void
@@ -17,6 +18,7 @@ function HomeScreen({
   settings,
   challengeAvailable,
   isLoadingChallenge,
+  isCheckingSession,
   isStarting,
   errorMessage,
   onRetry,
@@ -26,17 +28,21 @@ function HomeScreen({
   const isHardMode = settings.targetCount === 20
 
   const startDisabled =
-    !challengeAvailable || isStarting
+    !challengeAvailable ||
+    isCheckingSession ||
+    isStarting
 
   const startLabel = isStarting
     ? 'Starting game...'
-    : isLoadingChallenge
-      ? 'Loading challenge...'
-      : !challengeAvailable
-        ? 'Challenge unavailable'
-        : isHardMode
-          ? 'Start Hard Mode'
-          : 'Start Game'
+    : isCheckingSession
+      ? 'Checking game...'
+      : isLoadingChallenge
+        ? 'Loading challenge...'
+        : !challengeAvailable
+          ? 'Challenge unavailable'
+          : isHardMode
+            ? 'Start Hard Mode'
+            : 'Start Game'
 
   return (
     <main className="home-screen">
@@ -140,9 +146,11 @@ function HomeScreen({
         <p className="home-start-hint" role="status">
           {isStarting
             ? 'Connecting to the server...'
-            : isLoadingChallenge
-              ? 'Retrieving today\'s challenge...'
-              : 'Your timer begins when the server starts your game.'}
+            : isCheckingSession
+              ? 'Checking for an existing game...'
+              : isLoadingChallenge
+                ? 'Retrieving today\'s challenge...'
+                : 'Your timer begins when the server starts your game.'}
         </p>
 
         {errorMessage !== null && (

@@ -13,6 +13,7 @@ interface UseGameSessionOptions {
   sessionKey: string
   challengeNumber: number
   startedAt: number
+  initialProgress: SessionProgressResponse | null
 }
 
 interface GameSessionState {
@@ -31,16 +32,57 @@ type MutationAction = 'submit' | 'give-up'
 
 const REQUEST_TIMEOUT_MS = 30_000
 
+function createSessionState(
+  challengeNumber: number,
+  displayStartedAt: number,
+  progress: SessionProgressResponse | null
+): GameSessionState {
+  if (progress === null) {
+    return {
+      acceptedAnswers: [],
+      gameResult: null,
+      displayStartedAt
+    }
+  }
+
+  const status = progress.sessionStatus
+
+  const gameResult: GameResult | null =
+    status === 'completed' || status === 'gave-up'
+      ? {
+          challengeNumber,
+          targetCount: progress.targetCount,
+          status,
+          acceptedAnswers: progress.acceptedAnswers,
+          elapsedTimeMs: progress.elapsedTimeMs,
+          normalCompletionTimeMs:
+            progress.normalCompletionTimeMs,
+          hardCompletionTimeMs:
+            progress.hardCompletionTimeMs
+        }
+      : null
+
+  return {
+    acceptedAnswers: progress.acceptedAnswers,
+    gameResult,
+    displayStartedAt
+  }
+}
+
 export function useGameSession({
   sessionKey,
   challengeNumber,
-  startedAt
+  startedAt,
+  initialProgress
 }: UseGameSessionOptions) {
-  const [session, setSession] = useState<GameSessionState>({
-    acceptedAnswers: [],
-    gameResult: null,
-    displayStartedAt: startedAt
-  })
+  const [session, setSession] =
+    useState<GameSessionState>(() =>
+      createSessionState(
+        challengeNumber,
+        startedAt,
+        initialProgress
+      )
+    )
 
   const [pendingAction, setPendingAction] =
     useState<PendingAction>(null)
@@ -91,39 +133,20 @@ export function useGameSession({
     return false
   }
 
-  function applyProgress(progress: SessionProgressResponse) {
-    const nextAcceptedAnswers = progress.acceptedAnswers
-
-    const status = progress.sessionStatus
-
-    const nextDisplayStartedAt =
-      performance.now() - progress.elapsedTimeMs
-
-    let nextGameResult: GameResult | null = null
-
-    if (status === 'completed' || status === 'gave-up') {
-      nextGameResult = {
-        challengeNumber,
-        targetCount: progress.targetCount,
-        status,
-        acceptedAnswers: nextAcceptedAnswers,
-        elapsedTimeMs: progress.elapsedTimeMs,
-        normalCompletionTimeMs:
-          progress.normalCompletionTimeMs,
-        hardCompletionTimeMs:
-          progress.hardCompletionTimeMs
-      }
-    }
-
-    if (status === 'expired') {
+  function applyProgress(
+    progress: SessionProgressResponse
+  ) {
+    if (progress.sessionStatus === 'expired') {
       markUnavailable()
     }
 
-    setSession({
-      acceptedAnswers: nextAcceptedAnswers,
-      gameResult: nextGameResult,
-      displayStartedAt: nextDisplayStartedAt
-    })
+    setSession(
+      createSessionState(
+        challengeNumber,
+        performance.now() - progress.elapsedTimeMs,
+        progress
+      )
+    )
   }
 
   async function recoverProgress() {

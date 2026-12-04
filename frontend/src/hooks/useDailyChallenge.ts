@@ -14,6 +14,8 @@ type DailyChallengeState =
       message: string
     }
 
+const REQUEST_TIMEOUT_MS = 30_000
+
 export function useDailyChallenge() {
   const [state, setState] = useState<DailyChallengeState>({
     status: 'loading'
@@ -26,9 +28,12 @@ export function useDailyChallenge() {
 
     async function loadChallenge() {
       try {
-        const challenge = await getTodayChallenge(
-          controller.signal
-        )
+        const signal = AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+        ])
+
+        const challenge = await getTodayChallenge(signal)
 
         if (controller.signal.aborted) {
           return

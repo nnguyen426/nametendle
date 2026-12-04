@@ -1,9 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { GameSettings } from './types/game'
-import type { StartGameResponse } from './types/api'
+import type {
+  StartGameResponse,
+  SessionProgressResponse
+} from './types/api'
 import { startGame } from './api/nameTendleApi'
 import { ApiError } from './api/ApiError'
 import { useDailyChallenge } from './hooks/useDailyChallenge'
+import { useSessionRecovery } from './hooks/useSessionRecovery'
 import {
   loadGameSettings,
   saveGameSettings
@@ -17,13 +21,14 @@ interface GameSession {
   readonly settings: GameSettings
   readonly response: StartGameResponse
   readonly displayStartedAt: number
+  readonly initialProgress: SessionProgressResponse | null
 }
 
 function App() {
   const [settings, setSettings] =
     useState<GameSettings>(loadGameSettings)
 
-  const [session, setSession] =
+  const [startedSession, setStartedSession] =
     useState<GameSession | null>(null)
 
   const {
@@ -31,12 +36,46 @@ function App() {
     reload: reloadChallenge
   } = useDailyChallenge()
 
+  const {
+    state: recoveryState,
+    reload: reloadSession
+  } = useSessionRecovery()
+
   const [isStarting, setIsStarting] = useState(false)
 
   const [startError, setStartError] =
     useState<string | null>(null)
 
   const startInProgressRef = useRef(false)
+
+  const restoredSession: GameSession | null =
+    recoveryState.status === 'ready' &&
+    challengeState.status === 'ready' &&
+    recoveryState.session.challengeNumber ===
+      challengeState.challenge.number
+      ? {
+          settings: {
+            ...settings,
+            targetCount: recoveryState.session.targetCount
+          },
+          response: recoveryState.session,
+          displayStartedAt: recoveryState.displayStartedAt,
+          initialProgress: recoveryState.session
+        }
+      : null
+
+  const session = startedSession ?? restoredSession
+
+  const isCheckingSession =
+    recoveryState.status === 'loading'
+
+  const canStartGame =
+    session === null &&
+    challengeState.status === 'ready' &&
+    (
+      recoveryState.status === 'none' ||
+      recoveryState.status === 'ready'
+    )
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme =
@@ -50,9 +89,21 @@ function App() {
     saveGameSettings(nextSettings)
   }
 
+  function handleRetry() {
+    setStartError(null)
+
+    if (challengeState.status === 'error') {
+      reloadChallenge()
+    }
+
+    if (recoveryState.status === 'error') {
+      reloadSession()
+    }
+  }
+
   async function handleStart() {
     if (
-      session !== null ||
+      !canStartGame ||
       challengeState.status !== 'ready' ||
       startInProgressRef.current
     ) {
@@ -72,10 +123,11 @@ function App() {
         targetCount: selectedSettings.targetCount
       })
 
-      setSession({
+      setStartedSession({
         settings: selectedSettings,
         response,
-        displayStartedAt: performance.now()
+        displayStartedAt: performance.now(),
+        initialProgress: null
       })
     } catch (error) {
       if (
@@ -90,8 +142,11 @@ function App() {
         reloadChallenge()
       } else {
         setStartError(
-          'Unable to start the game. Please try again.'
+          'Unable to confirm that the game started. ' +
+          'Please try again if no game is restored.'
         )
+
+        reloadSession()
       }
     } finally {
       startInProgressRef.current = false
@@ -106,9 +161,15 @@ function App() {
       : null)
 
   const errorMessage =
-    challengeState.status === 'error'
-      ? challengeState.message
-      : startError
+    recoveryState.status === 'error'
+      ? recoveryState.message
+      : challengeState.status === 'error'
+        ? challengeState.message
+        : startError
+
+  const canRetry =
+    challengeState.status === 'error' ||
+    recoveryState.status === 'error'
 
   return (
     <div className="app-shell">
@@ -117,18 +178,14 @@ function App() {
       {session === null ? (
         <HomeScreen
           settings={settings}
-          challengeAvailable={challengeState.status === 'ready'}
-          isLoadingChallenge={challengeState.status === 'loading'}
+          challengeAvailable={canStartGame}
+          isLoadingChallenge={
+            challengeState.status === 'loading'
+          }
+          isCheckingSession={isCheckingSession}
           isStarting={isStarting}
           errorMessage={errorMessage}
-          onRetry={
-            challengeState.status === 'error'
-              ? () => {
-                  setStartError(null)
-                  reloadChallenge()
-                }
-              : undefined
-          }
+          onRetry={canRetry ? handleRetry : undefined}
           onSettingsChange={handleSettingsChange}
           onStart={() => void handleStart()}
         />
@@ -143,6 +200,7 @@ function App() {
           targetCount={session.response.targetCount}
           hideTimer={session.settings.hideTimer}
           startedAt={session.displayStartedAt}
+          initialProgress={session.initialProgress}
         />
       )}
     </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Challenge } from '../../types/challenge'
 import type { TargetCount } from '../../types/game'
+import type { SessionProgressResponse } from '../../types/api'
 import { useGameSession } from '../../hooks/useGameSession'
 import { useGameStatistics } from '../../hooks/useGameStatistics'
 import AnswerInput from '../AnswerInput/AnswerInput'
@@ -19,6 +20,7 @@ interface GameScreenProps {
   targetCount: TargetCount
   hideTimer: boolean
   startedAt: number
+  initialProgress: SessionProgressResponse | null
 }
 
 type ResultsVisibility = 'pending' | 'open' | 'closed'
@@ -31,7 +33,8 @@ function GameScreen({
   challenge,
   targetCount,
   hideTimer,
-  startedAt
+  startedAt,
+  initialProgress
 }: GameScreenProps) {
   const {
     acceptedAnswers,
@@ -47,11 +50,12 @@ function GameScreen({
     submitAnswer,
     giveUp,
     recoverSession
-  } = useGameSession({
-    sessionKey,
-    challengeNumber: challenge.number,
-    startedAt
-  })
+} = useGameSession({
+  sessionKey,
+  challengeNumber: challenge.number,
+  startedAt,
+  initialProgress
+})
 
   const {
     state: statisticsState,
@@ -63,8 +67,14 @@ function GameScreen({
   const [feedback, setFeedback] =
     useState<AnswerFeedbackData | null>(null)
 
+  const wasInitiallyFinished =
+    initialProgress?.sessionStatus === 'completed' ||
+    initialProgress?.sessionStatus === 'gave-up'
+
   const [resultsVisibility, setResultsVisibility] =
-    useState<ResultsVisibility>('pending')
+    useState<ResultsVisibility>(
+      wasInitiallyFinished ? 'closed' : 'pending'
+    )
 
   const [giveUpVisibility, setGiveUpVisibility] =
     useState<GiveUpVisibility>('closed')
@@ -73,7 +83,11 @@ function GameScreen({
   const resultsButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    if (!gameResult || giveUpVisibility !== 'closed') {
+    if (
+      !gameResult ||
+      wasInitiallyFinished ||
+      giveUpVisibility !== 'closed'
+    ) {
       return
     }
 
@@ -93,7 +107,11 @@ function GameScreen({
     return () => {
       window.clearTimeout(timeoutId)
     }
-  }, [gameResult, giveUpVisibility])
+  }, [
+    gameResult,
+    giveUpVisibility,
+    wasInitiallyFinished
+  ])
 
   function clearAnswer() {
     setAnswer('')
