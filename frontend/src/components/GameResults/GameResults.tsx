@@ -144,7 +144,11 @@ function GameResults({
           onClose={onClose}
         />
       ) : (
-        <div className="game-results">
+        <div
+          className={`game-results${
+            isHardMode ? ' game-results--hard' : ''
+          }`}
+        >
           <p className="results-description">
             {isCompleted
               ? "You've completed today's NameTendle!"

@@ -1,7 +1,7 @@
 .modal-dialog.results-dialog {
   box-sizing: border-box;
   width: min(540px, calc(100% - 32px));
-  height: min(720px, calc(100dvh - 32px));
+  height: min(730px, calc(100dvh - 32px));
 }
 
 .results-dialog .modal-content {
@@ -193,12 +193,58 @@
   color: var(--color-error);
 }
 
+/* Compact Hard Mode layout */
+
+.game-results--hard .results-description {
+  margin-bottom: 8px;
+}
+
+.game-results--hard .results-time {
+  margin: 6px 0;
+}
+
+.game-results--hard .results-time-value {
+  font-size: 36px;
+}
+
+.game-results--hard .results-comparison {
+  padding-top: 8px;
+}
+
+.game-results--hard .results-chart-selector {
+  padding: 3px;
+  margin-bottom: 6px;
+}
+
+.game-results--hard .results-chart-option {
+  padding: 6px;
+}
+
+.game-results--hard .results-chart-time {
+  margin-bottom: 4px;
+}
+
+.game-results--hard .results-chart-time-value {
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.game-results--hard .completion-chart-columns {
+  height: 90px;
+  margin-top: 18px;
+  margin-bottom: 22px;
+}
+
+.game-results--hard .completion-chart {
+  margin-bottom: 8px;
+}
+
 /* Result actions */
 
 .results-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 12px;
   margin-top: auto;
   padding-top: 8px;
 }
