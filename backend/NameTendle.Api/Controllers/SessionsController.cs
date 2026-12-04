@@ -1,8 +1,8 @@
-using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Mvc;
 using NameTendle.Api.Dtos.GameSessions;
 using NameTendle.Api.Dtos.Statistics;
 using NameTendle.Api.Models.GameSessions;
+using NameTendle.Api.Security;
 using NameTendle.Api.Services;
 
 namespace NameTendle.Api.Controllers;
@@ -48,9 +48,30 @@ public class SessionsController : ControllerBase
                 detail: "Refresh today's challenge and try again.");
         }
 
+        Response.Cookies.Append(
+            GameSessionCredential.CookieName,
+            session.SessionId.ToString("D"),
+            new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = true,
+                SameSite = SameSiteMode.Strict,
+                Path = "/",
+                Expires = session.ExpiresAt
+            });
+
+        var response = new StartGameResponse(
+            SessionKey: GameSessionCredential.GetSessionKey(
+                session.SessionId),
+            ChallengeNumber: session.ChallengeNumber,
+            Prompt: session.Prompt,
+            TargetCount: session.TargetCount,
+            StartedAt: session.StartedAt,
+            ExpiresAt: session.ExpiresAt);
+
         return StatusCode(
             StatusCodes.Status201Created,
-            session);
+            response);
     }
 
     [HttpPost("answers")]
@@ -60,11 +81,10 @@ public class SessionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status410Gone)]
     public async Task<ActionResult<SubmitAnswerResponse>> SubmitAnswer(
-        [FromHeader(Name = "Authorization")] string? authorization,
         [FromBody] SubmitAnswerRequest request,
         CancellationToken cancellationToken)
     {
-        if (!TryGetSessionId(authorization, out var sessionId))
+        if (!TryGetSessionId(out var sessionId))
         {
             return InvalidSessionCredential();
         }
@@ -82,10 +102,11 @@ public class SessionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status410Gone)]
     public async Task<ActionResult<GameSessionResponse>> GetCurrentSession(
-        [FromHeader(Name = "Authorization")] string? authorization,
         CancellationToken cancellationToken)
     {
-        if (!TryGetSessionId(authorization, out var sessionId))
+        if (!TryGetSessionId(
+            out var sessionId,
+            allowMissingKey: true))
         {
             return InvalidSessionCredential();
         }
@@ -102,10 +123,9 @@ public class SessionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status410Gone)]
     public async Task<ActionResult<GameSessionResponse>> GiveUp(
-        [FromHeader(Name = "Authorization")] string? authorization,
         CancellationToken cancellationToken)
     {
-        if (!TryGetSessionId(authorization, out var sessionId))
+        if (!TryGetSessionId(out var sessionId))
         {
             return InvalidSessionCredential();
         }
@@ -124,10 +144,9 @@ public class SessionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status410Gone)]
     public async Task<ActionResult<SessionStatisticsResponse>>
         GetStatistics(
-            [FromHeader(Name = "Authorization")] string? authorization,
             CancellationToken cancellationToken)
     {
-        if (!TryGetSessionId(authorization, out var sessionId))
+        if (!TryGetSessionId(out var sessionId))
         {
             return InvalidSessionCredential();
         }
@@ -172,31 +191,47 @@ public class SessionsController : ControllerBase
         }
     }
 
-    private static bool TryGetSessionId(
-        string? authorization,
-        out Guid sessionId)
+    private bool TryGetSessionId(
+        out Guid sessionId,
+        bool allowMissingKey = false)
     {
         sessionId = Guid.Empty;
 
-        return AuthenticationHeaderValue.TryParse(
-                authorization,
-                out var credential) &&
-            credential is not null &&
-            string.Equals(
-                credential.Scheme,
-                "Bearer",
-                StringComparison.OrdinalIgnoreCase) &&
-            Guid.TryParseExact(
-                credential.Parameter,
+        if (!Request.Cookies.TryGetValue(
+                GameSessionCredential.CookieName,
+                out var credential) ||
+            !Guid.TryParseExact(
+                credential,
                 "D",
-                out sessionId) &&
-            sessionId != Guid.Empty;
+                out sessionId) ||
+            sessionId == Guid.Empty)
+        {
+            return false;
+        }
+
+        if (!Request.Headers.TryGetValue(
+                GameSessionCredential.SessionKeyHeader,
+                out var suppliedKey))
+        {
+            return allowMissingKey;
+        }
+
+        if (suppliedKey.Count != 1)
+        {
+            return false;
+        }
+
+        var expectedKey =
+            GameSessionCredential.GetSessionKey(sessionId);
+
+        return string.Equals(
+            suppliedKey[0],
+            expectedKey,
+            StringComparison.Ordinal);
     }
 
     private ObjectResult InvalidSessionCredential()
     {
-        Response.Headers["WWW-Authenticate"] = "Bearer";
-
         return Problem(
             statusCode: StatusCodes.Status401Unauthorized,
             title: "Invalid session credential",

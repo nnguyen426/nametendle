@@ -34,7 +34,7 @@ export function startGame(
 }
 
 export function submitAnswer(
-  sessionId: string,
+  sessionKey: string,
   request: SubmitAnswerRequest,
   signal?: AbortSignal
 ): Promise<SubmitAnswerResponse> {
@@ -43,47 +43,47 @@ export function submitAnswer(
     {
       method: 'POST',
       body: request,
-      sessionId,
+      sessionKey,
       signal
     }
   )
 }
 
 export function getCurrentSession(
-  sessionId: string,
+  sessionKey?: string,
   signal?: AbortSignal
 ): Promise<GameSessionResponse> {
   return requestJson<GameSessionResponse>(
     '/api/sessions/current',
     {
-      sessionId,
+      sessionKey,
       signal
     }
   )
 }
 
 export function giveUp(
-  sessionId: string,
+  sessionKey: string,
   signal?: AbortSignal
 ): Promise<GameSessionResponse> {
   return requestJson<GameSessionResponse>(
     '/api/sessions/give-up',
     {
       method: 'POST',
-      sessionId,
+      sessionKey,
       signal
     }
   )
 }
 
 export function getStatistics(
-  sessionId: string,
+  sessionKey: string,
   signal?: AbortSignal
 ): Promise<SessionStatisticsResponse> {
   return requestJson<SessionStatisticsResponse>(
     '/api/sessions/statistics',
     {
-      sessionId,
+      sessionKey,
       signal
     }
   )

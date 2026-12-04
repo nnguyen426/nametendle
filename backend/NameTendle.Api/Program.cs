@@ -10,25 +10,10 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddMemoryCache();
 
-// Configure cross-origin requests.
-const string CorsPolicyName = "Frontend";
-
+// Configure trusted origins for gameplay mutations.
 var allowedOrigins = builder.Configuration
-    .GetSection("Cors:AllowedOrigins")
+    .GetSection("Security:AllowedOrigins")
     .Get<string[]>() ?? [];
-
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy(CorsPolicyName, policy =>
-    {
-        policy.WithOrigins(allowedOrigins)
-            .WithMethods("GET", "POST")
-            .WithHeaders(
-                "Accept",
-                "Content-Type",
-                "Authorization");
-    });
-});
 
 // Register application services.
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
@@ -65,7 +50,33 @@ app.UseHttpsRedirection();
 
 app.UseRouting();
 
-app.UseCors(CorsPolicyName);
+// Protect state-changing game session requests.
+app.Use(async (context, next) =>
+{
+    var request = context.Request;
+
+    if (HttpMethods.IsPost(request.Method) &&
+        request.Path.StartsWithSegments("/api/sessions"))
+    {
+        var origin = request.Headers.Origin;
+
+        if (origin.Count != 1 ||
+            !allowedOrigins.Contains(
+                origin[0]!,
+                StringComparer.Ordinal))
+        {
+            await Results.Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Untrusted request origin",
+                detail: "The request origin is not allowed."
+            ).ExecuteAsync(context);
+
+            return;
+        }
+    }
+
+    await next(context);
+});
 
 app.UseAuthorization();
 

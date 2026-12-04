@@ -14,7 +14,7 @@ import GiveUpConfirmation from '../GiveUpConfirmation/GiveUpConfirmation'
 import './GameScreen.css'
 
 interface GameScreenProps {
-  sessionId: string
+  sessionKey: string
   challenge: Challenge
   targetCount: TargetCount
   hideTimer: boolean
@@ -27,7 +27,7 @@ type GiveUpVisibility = 'closed' | 'open' | 'closing'
 const RESULTS_OPEN_DELAY_MS = 400
 
 function GameScreen({
-  sessionId,
+  sessionKey,
   challenge,
   targetCount,
   hideTimer,
@@ -48,7 +48,7 @@ function GameScreen({
     giveUp,
     recoverSession
   } = useGameSession({
-    sessionId,
+    sessionKey,
     challengeNumber: challenge.number,
     startedAt
   })
@@ -56,7 +56,7 @@ function GameScreen({
   const {
     state: statisticsState,
     retry: retryStatistics
-  } = useGameStatistics(sessionId, isFinished)
+  } = useGameStatistics(sessionKey, isFinished)
 
   const [answer, setAnswer] = useState('')
 

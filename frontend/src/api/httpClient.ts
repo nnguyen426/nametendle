@@ -3,33 +3,8 @@ import { ApiError } from './ApiError'
 interface RequestOptions {
   readonly method?: 'GET' | 'POST'
   readonly body?: object
-  readonly sessionId?: string
+  readonly sessionKey?: string
   readonly signal?: AbortSignal
-}
-
-function getApiBaseUrl(): string {
-  const value = import.meta.env.VITE_API_BASE_URL
-
-  if (typeof value !== 'string' || value.trim() === '') {
-    throw new Error('VITE_API_BASE_URL is not configured.')
-  }
-
-  const url = new URL(value)
-
-  if (
-    url.protocol !== 'https:' ||
-    url.username ||
-    url.password ||
-    url.pathname !== '/' ||
-    url.search ||
-    url.hash
-  ) {
-    throw new Error(
-      'VITE_API_BASE_URL must be a valid HTTPS origin.'
-    )
-  }
-
-  return url.origin
 }
 
 async function createApiError(
@@ -87,15 +62,15 @@ export async function requestJson<T>(
     headers.set('Content-Type', 'application/json')
   }
 
-  if (options.sessionId !== undefined) {
+  if (options.sessionKey !== undefined) {
     headers.set(
-      'Authorization',
-      `Bearer ${options.sessionId}`
+      'X-Game-Session',
+      options.sessionKey
     )
   }
 
   const response = await fetch(
-    `${getApiBaseUrl()}${path}`,
+    path,
     {
       method: options.method ?? 'GET',
       headers,
@@ -103,7 +78,7 @@ export async function requestJson<T>(
         ? undefined
         : JSON.stringify(options.body),
       signal: options.signal,
-      credentials: 'omit',
+      credentials: 'same-origin',
       redirect: 'error'
     }
   )

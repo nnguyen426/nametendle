@@ -10,7 +10,7 @@ import {
 import { ApiError } from '../api/ApiError'
 
 interface UseGameSessionOptions {
-  sessionId: string
+  sessionKey: string
   challengeNumber: number
   startedAt: number
 }
@@ -32,7 +32,7 @@ type MutationAction = 'submit' | 'give-up'
 const REQUEST_TIMEOUT_MS = 30_000
 
 export function useGameSession({
-  sessionId,
+  sessionKey,
   challengeNumber,
   startedAt
 }: UseGameSessionOptions) {
@@ -131,7 +131,7 @@ export function useGameSession({
 
     try {
       const response = await getCurrentSession(
-        sessionId,
+        sessionKey,
         AbortSignal.timeout(REQUEST_TIMEOUT_MS)
       )
 
@@ -239,7 +239,7 @@ export function useGameSession({
     return executeOperation(
       'submit',
       signal => submitAnswerRequest(
-        sessionId,
+        sessionKey,
         { answer: input },
         signal
       )
@@ -249,7 +249,7 @@ export function useGameSession({
   function giveUp() {
     return executeOperation(
       'give-up',
-      signal => giveUpRequest(sessionId, signal)
+      signal => giveUpRequest(sessionKey, signal)
     )
   }
 

@@ -18,7 +18,7 @@ export type GameStatisticsState =
 const REQUEST_TIMEOUT_MS = 30_000
 
 export function useGameStatistics(
-  sessionId: string,
+  sessionKey: string,
   isFinished: boolean
 ) {
   const [state, setState] =
@@ -44,7 +44,7 @@ export function useGameStatistics(
         ])
 
         const statistics = await getStatistics(
-          sessionId,
+          sessionKey,
           signal
         )
 
@@ -78,7 +78,7 @@ export function useGameStatistics(
     void loadStatistics()
 
     return () => controller.abort()
-  }, [sessionId, isFinished, requestVersion])
+  }, [sessionKey, isFinished, requestVersion])
 
   function retry() {
     if (

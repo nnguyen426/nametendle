@@ -6,6 +6,7 @@ using NameTendle.Api.Entities;
 using NameTendle.Api.Models.Answers;
 using NameTendle.Api.Models.GameSessions;
 using NameTendle.Api.Models.Statistics;
+using NameTendle.Api.Security;
 
 namespace NameTendle.Api.Services;
 
@@ -34,7 +35,7 @@ public class GameSessionService
         _statisticsAggregationService = statisticsAggregationService;
     }
 
-    public async Task<StartGameResponse?> StartGameAsync(
+    public async Task<StartedGame?> StartGameAsync(
         int challengeNumber,
         int targetCount,
         CancellationToken cancellationToken)
@@ -89,7 +90,7 @@ public class GameSessionService
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        return new StartGameResponse(
+        return new StartedGame(
             SessionId: session.Id,
             ChallengeNumber: dailyChallenge.Number,
             Prompt: dailyChallenge.Prompt,
@@ -369,6 +370,7 @@ public class GameSessionService
             now);
 
         var response = new GameSessionResponse(
+            SessionKey: GameSessionCredential.GetSessionKey(sessionId),
             ChallengeNumber: session.Number,
             Prompt: session.Prompt,
             SessionStatus: GetSessionStatusName(session.Status),

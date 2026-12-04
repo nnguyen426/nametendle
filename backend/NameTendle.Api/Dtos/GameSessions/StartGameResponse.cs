@@ -1,7 +1,7 @@
 namespace NameTendle.Api.Dtos.GameSessions;
 
 public sealed record StartGameResponse(
-    Guid SessionId,
+    string SessionKey,
     int ChallengeNumber,
     string Prompt,
     short TargetCount,

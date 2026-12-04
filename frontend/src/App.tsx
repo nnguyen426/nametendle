@@ -134,8 +134,8 @@ function App() {
         />
       ) : (
         <GameScreen
-          key={session.response.sessionId}
-          sessionId={session.response.sessionId}
+          key={session.response.sessionKey}
+          sessionKey={session.response.sessionKey}
           challenge={{
             number: session.response.challengeNumber,
             prompt: session.response.prompt
