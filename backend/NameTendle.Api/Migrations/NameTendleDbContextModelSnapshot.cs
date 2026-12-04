@@ -129,6 +129,11 @@ namespace NameTendle.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ImportKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("import_key");
+
                     b.Property<string>("Prompt")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -136,6 +141,10 @@ namespace NameTendle.Api.Migrations
                         .HasColumnName("prompt");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ImportKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_challenges_import_key");
 
                     b.ToTable("challenges", null, t =>
                         {

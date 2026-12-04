@@ -4,6 +4,8 @@ public class Challenge
 {
     public int Id { get; set; }
 
+    public string? ImportKey { get; set; }
+
     public required string Prompt { get; set; }
 
     public ICollection<Answer> Answers { get; } =

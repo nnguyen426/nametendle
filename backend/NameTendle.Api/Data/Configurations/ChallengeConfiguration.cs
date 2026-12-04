@@ -21,6 +21,14 @@ public class ChallengeConfiguration
         builder.Property(challenge => challenge.Id)
             .HasColumnName("id");
 
+        builder.Property(challenge => challenge.ImportKey)
+            .HasColumnName("import_key")
+            .HasMaxLength(100);
+
+        builder.HasIndex(challenge => challenge.ImportKey)
+            .IsUnique()
+            .HasDatabaseName("ux_challenges_import_key");
+
         builder.Property(challenge => challenge.Prompt)
             .HasColumnName("prompt")
             .HasMaxLength(500)
