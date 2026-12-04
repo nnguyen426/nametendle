@@ -35,6 +35,20 @@ public class SessionsController : ControllerBase
         [FromBody] StartGameRequest request,
         CancellationToken cancellationToken)
     {
+        if (
+            TryReadSessionCookie(out var existingSessionId) &&
+            await _gameSessionService.SessionMatchesChallengeAsync(
+                existingSessionId,
+                request.ChallengeNumber,
+                cancellationToken))
+        {
+            return Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Challenge already attempted",
+                detail:
+                    "An existing game session belongs to this challenge.");
+        }
+
         var session = await _gameSessionService.StartGameAsync(
             request.ChallengeNumber,
             request.TargetCount,
@@ -191,20 +205,25 @@ public class SessionsController : ControllerBase
         }
     }
 
+    private bool TryReadSessionCookie(out Guid sessionId)
+    {
+        sessionId = Guid.Empty;
+
+        return Request.Cookies.TryGetValue(
+                GameSessionCredential.CookieName,
+                out var credential) &&
+            Guid.TryParseExact(
+                credential,
+                "D",
+                out sessionId) &&
+            sessionId != Guid.Empty;
+    }
+
     private bool TryGetSessionId(
         out Guid sessionId,
         bool allowMissingKey = false)
     {
-        sessionId = Guid.Empty;
-
-        if (!Request.Cookies.TryGetValue(
-                GameSessionCredential.CookieName,
-                out var credential) ||
-            !Guid.TryParseExact(
-                credential,
-                "D",
-                out sessionId) ||
-            sessionId == Guid.Empty)
+        if (!TryReadSessionCookie(out sessionId))
         {
             return false;
         }

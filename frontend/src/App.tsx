@@ -118,10 +118,23 @@ function App() {
     setStartError(null)
 
     try {
-      const response = await startGame({
+      const request = {
         challengeNumber: challengeState.challenge.number,
         targetCount: selectedSettings.targetCount
-      })
+      }
+
+      const createSession = () =>
+        startGame(
+          request,
+          AbortSignal.timeout(30_000)
+        )
+
+      const response = navigator.locks
+        ? await navigator.locks.request(
+            'nametendle:start-game',
+            createSession
+          )
+        : await createSession()
 
       setStartedSession({
         settings: selectedSettings,
@@ -135,11 +148,12 @@ function App() {
         error.status === 409
       ) {
         setStartError(
-          'The daily challenge is no longer available. ' +
-          'Please check the updated challenge and try again.'
+          'Unable to start a new game. ' +
+          'Checking your current challenge and existing game.'
         )
 
         reloadChallenge()
+        reloadSession()
       } else {
         setStartError(
           'Unable to confirm that the game started. ' +

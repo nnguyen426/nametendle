@@ -35,6 +35,19 @@ public class GameSessionService
         _statisticsAggregationService = statisticsAggregationService;
     }
 
+    public Task<bool> SessionMatchesChallengeAsync(
+        Guid sessionId,
+        int challengeNumber,
+        CancellationToken cancellationToken)
+    {
+        return _dbContext.GameSessions
+            .AnyAsync(
+                session =>
+                    session.Id == sessionId &&
+                    session.DailyChallenge.Number == challengeNumber,
+                cancellationToken);
+    }
+
     public async Task<StartedGame?> StartGameAsync(
         int challengeNumber,
         int targetCount,
