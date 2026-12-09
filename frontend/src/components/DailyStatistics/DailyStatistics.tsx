@@ -81,7 +81,7 @@ function DailyStatistics({
         />
 
         <RankedAnswerList
-          title="Rarest answers"
+          title="Least common answers"
           answers={statistics.rarestAnswers}
         />
       </div>

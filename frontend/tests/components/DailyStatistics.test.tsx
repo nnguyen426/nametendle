@@ -108,7 +108,7 @@ describe('DailyStatistics', () => {
     })
 
     const rare = screen.getByRole('region', {
-      name: 'Rarest answers'
+      name: 'Least common answers'
     })
 
     expect(

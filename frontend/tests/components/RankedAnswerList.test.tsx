@@ -11,14 +11,14 @@ describe('RankedAnswerList', () => {
   it('displays an empty state when no answers qualify', () => {
     render(
       <RankedAnswerList
-        title="Rarest answers"
+        title="Least common answers"
         answers={[]}
       />
     )
 
     expect(
       screen.getByRole('heading', {
-        name: 'Rarest answers'
+        name: 'Least common answers'
       })
     ).toBeInTheDocument()
 
@@ -66,7 +66,7 @@ describe('RankedAnswerList', () => {
 
     render(
       <RankedAnswerList
-        title="Rarest answers"
+        title="Least common answers"
         answers={statistics.rarestAnswers}
       />
     )
@@ -88,7 +88,7 @@ describe('RankedAnswerList', () => {
   it('handles very small and unavailable popularity percentages', () => {
     render(
       <RankedAnswerList
-        title="Rarest answers"
+        title="Least common answers"
         answers={[
           {
             id: 1,
