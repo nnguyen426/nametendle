@@ -93,8 +93,21 @@ function CompletionTimeChart({
             <div
               className={columnClassName}
               key={bucket.index}
-              title={`${bucket.label}: ${bucket.count} sessions`}
             >
+              <div
+                className="completion-chart-tooltip"
+                aria-hidden="true"
+              >
+                <span className="completion-chart-tooltip-label">
+                  {bucket.label}
+                </span>
+
+                <span className="completion-chart-tooltip-count">
+                  {bucket.count.toLocaleString()}{' '}
+                  {bucket.count === 1 ? 'player' : 'players'}
+                </span>
+              </div>
+
               <div
                 className={`completion-chart-bar ${
                   isPlayerBucket
