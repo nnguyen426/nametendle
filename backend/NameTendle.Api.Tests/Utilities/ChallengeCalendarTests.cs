@@ -66,23 +66,23 @@ public class ChallengeCalendarTests
 
     // Tokyo midnight.
     [InlineData(
-        "2026-12-09T14:59:59Z",
+        "2025-12-09T14:59:59Z",
         "Asia/Tokyo",
-        "2026-12-09")]
+        "2025-12-09")]
     [InlineData(
-        "2026-12-09T15:00:00Z",
+        "2025-12-09T15:00:00Z",
         "Asia/Tokyo",
-        "2026-12-10")]
+        "2025-12-10")]
 
     // Extreme time offsets.
     [InlineData(
-        "2026-12-09T11:00:00Z",
+        "2025-12-09T11:00:00Z",
         "Etc/GMT+12",
-        "2026-12-08")]
+        "2025-12-08")]
     [InlineData(
-        "2026-12-09T11:00:00Z",
+        "2025-12-09T11:00:00Z",
         "Pacific/Kiritimati",
-        "2026-12-10")]
+        "2025-12-10")]
 
     // Winnipeg: before spring daylight saving transition.
     [InlineData(
@@ -151,17 +151,17 @@ public class ChallengeCalendarTests
 
     [Theory]
     [InlineData(
-        "2026-12-09T00:00:00Z",
-        "2026-12-08")]
+        "2025-12-09T00:00:00Z",
+        "2025-12-08")]
     [InlineData(
-        "2026-12-09T11:59:59Z",
-        "2026-12-08")]
+        "2025-12-09T11:59:59Z",
+        "2025-12-08")]
     [InlineData(
-        "2026-12-09T12:00:00Z",
-        "2026-12-09")]
+        "2025-12-09T12:00:00Z",
+        "2025-12-09")]
     [InlineData(
-        "2026-12-09T23:59:59Z",
-        "2026-12-09")]
+        "2025-12-09T23:59:59Z",
+        "2025-12-09")]
     public void GetEarliestCurrentDate_ReturnsExpectedDate(
         string timestamp,
         string expectedDate)
