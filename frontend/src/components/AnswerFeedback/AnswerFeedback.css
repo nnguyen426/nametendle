@@ -9,6 +9,10 @@
   display: inline-block;
 }
 
+.feedback-message--pending {
+  color: var(--color-text-muted);
+}
+
 .feedback-message--correct {
   color: var(--color-success);
   animation: feedback-appear var(--duration-fast) ease-out;

@@ -251,17 +251,17 @@ function GameScreen({
 
       <AnswerFeedback
         feedback={isFinished || isUnavailable ? null : feedback}
+        isSubmitting={pendingAction === 'submit'}
       />
 
-      {pendingAction !== null && (
-        <p className="game-request-status" role="status">
-          {pendingAction === 'submit'
-            ? 'Submitting answer...'
-            : pendingAction === 'give-up'
+      {pendingAction !== null &&
+        pendingAction !== 'submit' && (
+          <p className="game-request-status" role="status">
+            {pendingAction === 'give-up'
               ? 'Ending game...'
               : 'Synchronizing game...'}
-        </p>
-      )}
+          </p>
+        )}
 
       {errorMessage !== null && (
         <p className="game-request-error" role="alert">

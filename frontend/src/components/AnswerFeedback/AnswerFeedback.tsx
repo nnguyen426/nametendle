@@ -11,6 +11,7 @@ export interface AnswerFeedbackData {
 
 interface AnswerFeedbackProps {
   feedback: AnswerFeedbackData | null
+  isSubmitting: boolean
 }
 
 const feedbackMessages: Record<AnswerFeedbackStatus, string> = {
@@ -19,10 +20,17 @@ const feedbackMessages: Record<AnswerFeedbackStatus, string> = {
   duplicate: 'Already submitted!'
 }
 
-function AnswerFeedback({ feedback }: AnswerFeedbackProps) {
+function AnswerFeedback({
+  feedback,
+  isSubmitting
+}: AnswerFeedbackProps) {
   return (
     <div className="answer-feedback" aria-live="polite">
-      {feedback && (
+      {isSubmitting ? (
+        <span className="feedback-message--pending">
+          Submitting answer...
+        </span>
+      ) : feedback && (
         <span
           key={feedback.submissionId}
           className={`feedback-message feedback-message--${feedback.status}`}
