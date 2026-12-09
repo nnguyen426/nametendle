@@ -17,7 +17,7 @@ public class ChallengeServiceTests :
 
     private readonly ManualTimeProvider _clock =
         new(new DateTimeOffset(
-            2026, 12, 9, 11, 0, 0,
+            2025, 12, 9, 11, 0, 0,
             TimeSpan.Zero));
 
     public ChallengeServiceTests(
@@ -72,15 +72,15 @@ public class ChallengeServiceTests :
         Assert.NotNull(earliest);
 
         Assert.Equal(
-            new DateOnly(2026, 12, 10),
+            new DateOnly(2025, 12, 10),
             kiritimati.ScheduledDate);
 
         Assert.Equal(
-            new DateOnly(2026, 12, 9),
+            new DateOnly(2025, 12, 9),
             winnipeg.ScheduledDate);
 
         Assert.Equal(
-            new DateOnly(2026, 12, 8),
+            new DateOnly(2025, 12, 8),
             earliest.ScheduledDate);
 
         // Winnipeg and Tokyo are on the same date.
@@ -102,7 +102,7 @@ public class ChallengeServiceTests :
     public async Task GetTodayChallengeAsync_UtcMidnight_PreservesLocalChallenge()
     {
         _clock.SetUtcNow(new DateTimeOffset(
-            2026, 12, 9, 23, 59, 59,
+            2025, 12, 9, 23, 59, 59,
             TimeSpan.Zero));
 
         var before = await GetTodayAsync(
@@ -128,7 +128,7 @@ public class ChallengeServiceTests :
     public async Task GetTodayChallengeAsync_LocalMidnight_ReturnsNextChallenge()
     {
         _clock.SetUtcNow(new DateTimeOffset(
-            2026, 12, 10, 5, 59, 59,
+            2025, 12, 10, 5, 59, 59,
             TimeSpan.Zero));
 
         var before = await GetTodayAsync(
@@ -143,11 +143,11 @@ public class ChallengeServiceTests :
         Assert.NotNull(after);
 
         Assert.Equal(
-            new DateOnly(2026, 12, 9),
+            new DateOnly(2025, 12, 9),
             before.ScheduledDate);
 
         Assert.Equal(
-            new DateOnly(2026, 12, 10),
+            new DateOnly(2025, 12, 10),
             after.ScheduledDate);
 
         Assert.Equal(
@@ -166,7 +166,7 @@ public class ChallengeServiceTests :
     public async Task StartGameAsync_LocalMidnight_PreservesExistingSession()
     {
         _clock.SetUtcNow(new DateTimeOffset(
-            2026, 12, 10, 5, 59, 59,
+            2025, 12, 10, 5, 59, 59,
             TimeSpan.Zero));
 
         var today = await GetTodayAsync(
@@ -203,11 +203,11 @@ public class ChallengeServiceTests :
 
         // The UTC date differs from the scheduled date.
         Assert.Equal(
-            new DateOnly(2026, 12, 9),
+            new DateOnly(2025, 12, 9),
             started.ScheduledDate);
 
         Assert.Equal(
-            new DateOnly(2026, 12, 10),
+            new DateOnly(2025, 12, 10),
             DateOnly.FromDateTime(
                 started.StartedAt.UtcDateTime));
 
