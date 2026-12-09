@@ -56,13 +56,13 @@ public class ChallengeCalendarTests
 
     // Winnipeg winter midnight.
     [InlineData(
-        "2026-12-10T05:59:59Z",
+        "2025-12-10T05:59:59Z",
         "America/Winnipeg",
-        "2026-12-09")]
+        "2025-12-09")]
     [InlineData(
-        "2026-12-10T06:00:00Z",
+        "2025-12-10T06:00:00Z",
         "America/Winnipeg",
-        "2026-12-10")]
+        "2025-12-10")]
 
     // Tokyo midnight.
     [InlineData(
@@ -86,43 +86,43 @@ public class ChallengeCalendarTests
 
     // Winnipeg: before spring daylight saving transition.
     [InlineData(
-        "2026-03-08T05:59:59Z",
+        "2025-03-09T05:59:59Z",
         "America/Winnipeg",
-        "2026-03-07")]
+        "2025-03-08")]
     [InlineData(
-        "2026-03-08T06:00:00Z",
+        "2025-03-09T06:00:00Z",
         "America/Winnipeg",
-        "2026-03-08")]
+        "2025-03-09")]
 
     // Winnipeg: after spring daylight saving transition.
     [InlineData(
-        "2026-03-09T04:59:59Z",
+        "2025-03-10T04:59:59Z",
         "America/Winnipeg",
-        "2026-03-08")]
+        "2025-03-09")]
     [InlineData(
-        "2026-03-09T05:00:00Z",
+        "2025-03-10T05:00:00Z",
         "America/Winnipeg",
-        "2026-03-09")]
+        "2025-03-10")]
 
     // Winnipeg: before autumn daylight saving transition.
     [InlineData(
-        "2026-11-01T04:59:59Z",
+        "2025-11-02T04:59:59Z",
         "America/Winnipeg",
-        "2026-10-31")]
+        "2025-11-01")]
     [InlineData(
-        "2026-11-01T05:00:00Z",
+        "2025-11-02T05:00:00Z",
         "America/Winnipeg",
-        "2026-11-01")]
+        "2025-11-02")]
 
     // Winnipeg: after autumn daylight saving transition.
     [InlineData(
-        "2026-11-02T05:59:59Z",
+        "2025-11-03T05:59:59Z",
         "America/Winnipeg",
-        "2026-11-01")]
+        "2025-11-02")]
     [InlineData(
-        "2026-11-02T06:00:00Z",
+        "2025-11-03T06:00:00Z",
         "America/Winnipeg",
-        "2026-11-02")]
+        "2025-11-03")]
     public void GetDate_ReturnsExpectedLocalDate(
         string timestamp,
         string timeZoneId,
