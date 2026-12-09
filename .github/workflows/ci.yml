@@ -1,0 +1,135 @@
+name: Continuous Integration
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run API unit tests
+        run: >
+          dotnet test NameTendle.Api.Tests
+          --collect:"XPlat Code Coverage"
+          --results-directory "$GITHUB_WORKSPACE/backend/coverage/raw/api"
+          --logger trx
+
+      - name: Run Admin unit tests
+        run: >
+          dotnet test NameTendle.Admin.Tests
+          --collect:"XPlat Code Coverage"
+          --results-directory "$GITHUB_WORKSPACE/backend/coverage/raw/admin"
+          --logger trx
+
+      - name: Run PostgreSQL integration tests
+        run: >
+          dotnet test NameTendle.IntegrationTests
+          --collect:"XPlat Code Coverage"
+          --results-directory "$GITHUB_WORKSPACE/backend/coverage/raw/integration"
+          --logger trx
+
+      - name: Install ReportGenerator
+        run: dotnet tool install --global dotnet-reportgenerator-globaltool
+
+      - name: Generate combined coverage report
+        run: |
+          reportgenerator \
+            "-reports:coverage/raw/**/coverage.cobertura.xml" \
+            "-targetdir:coverage/report" \
+            "-reporttypes:Html;TextSummary" \
+            "-assemblyfilters:+NameTendle.Api;+NameTendle.Admin" \
+            "-filefilters:-*OpenApiXmlCommentSupport.generated.cs"
+
+      - name: Display coverage summary
+        run: |
+          echo "## Backend Coverage" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          cat coverage/report/Summary.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload backend coverage
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: backend/coverage/report/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload backend test results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-test-results
+          path: backend/coverage/raw/**/*.trx
+          retention-days: 14
+          if-no-files-found: warn
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Verify production build
+        run: npm run build
+
+      - name: Run frontend tests with coverage
+        run: npm run test:coverage
+
+      - name: Upload frontend coverage
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/
+          retention-days: 14
+          if-no-files-found: error
