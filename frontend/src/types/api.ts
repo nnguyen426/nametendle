@@ -26,6 +26,7 @@ export interface StartGameRequest {
 export interface StartGameResponse {
   readonly sessionKey: string
   readonly challengeNumber: number
+  readonly scheduledDate: string
   readonly prompt: string
   readonly targetCount: TargetCount
   readonly startedAt: string
@@ -56,6 +57,7 @@ export interface GameSessionResponse
   extends SessionProgressResponse {
   readonly sessionKey: string
   readonly challengeNumber: number
+  readonly scheduledDate: string
   readonly prompt: string
   readonly startedAt: string
   readonly expiresAt: string

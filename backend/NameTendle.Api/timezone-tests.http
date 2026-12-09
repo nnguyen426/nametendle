@@ -1,0 +1,19 @@
+@BaseUrl = http://localhost:5023
+
+### Winnipeg
+GET {{BaseUrl}}/api/challenges/today?timeZone=America/Winnipeg
+
+### Tokyo
+GET {{BaseUrl}}/api/challenges/today?timeZone=Asia/Tokyo
+
+### London
+GET {{BaseUrl}}/api/challenges/today?timeZone=Europe/London
+
+### Earliest time offset
+GET {{BaseUrl}}/api/challenges/today?timeZone=Etc/GMT%2B12
+
+### Latest time offset
+GET {{BaseUrl}}/api/challenges/today?timeZone=Pacific/Kiritimati
+
+### Invalid time zone
+GET {{BaseUrl}}/api/challenges/today?timeZone=Invalid/Location

@@ -7,6 +7,7 @@ using NameTendle.Api.Models.Answers;
 using NameTendle.Api.Models.GameSessions;
 using NameTendle.Api.Models.Statistics;
 using NameTendle.Api.Security;
+using NameTendle.Api.Utilities;
 
 namespace NameTendle.Api.Services;
 
@@ -51,6 +52,7 @@ public class GameSessionService
     public async Task<StartedGame?> StartGameAsync(
         int challengeNumber,
         int targetCount,
+        TimeZoneInfo timeZone,
         CancellationToken cancellationToken)
     {
         if (targetCount is not (10 or 20))
@@ -59,8 +61,9 @@ public class GameSessionService
                 nameof(targetCount));
         }
 
-        var today = DateOnly.FromDateTime(
-            _timeProvider.GetUtcNow().UtcDateTime);
+        var today = ChallengeCalendar.GetDate(
+            _timeProvider.GetUtcNow(),
+            timeZone);
 
         var dailyChallenge = await _dbContext.DailyChallenges
             .Where(challenge =>
@@ -83,7 +86,7 @@ public class GameSessionService
         var startedAt = _timeProvider.GetUtcNow();
 
         // The daily challenge may have changed during the query.
-        if (DateOnly.FromDateTime(startedAt.UtcDateTime) != today)
+        if (ChallengeCalendar.GetDate(startedAt, timeZone) != today)
         {
             return null;
         }
@@ -106,6 +109,7 @@ public class GameSessionService
         return new StartedGame(
             SessionId: session.Id,
             ChallengeNumber: dailyChallenge.Number,
+            ScheduledDate: today,
             Prompt: dailyChallenge.Prompt,
             TargetCount: session.TargetCount,
             StartedAt: session.StartedAt,
@@ -340,6 +344,7 @@ public class GameSessionService
             .Select(session => new
             {
                 session.DailyChallenge.Number,
+                session.DailyChallenge.ScheduledDate,
                 session.DailyChallenge.Challenge.Prompt,
                 session.Status,
                 session.TargetCount,
@@ -385,6 +390,7 @@ public class GameSessionService
         var response = new GameSessionResponse(
             SessionKey: GameSessionCredential.GetSessionKey(sessionId),
             ChallengeNumber: session.Number,
+            ScheduledDate: session.ScheduledDate,
             Prompt: session.Prompt,
             SessionStatus: GetSessionStatusName(session.Status),
             TargetCount: session.TargetCount,

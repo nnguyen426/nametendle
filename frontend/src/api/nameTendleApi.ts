@@ -10,11 +10,23 @@ import type {
 
 import { requestJson } from './httpClient'
 
+function withTimeZone(path: string): string {
+  const timeZone =
+    Intl.DateTimeFormat().resolvedOptions().timeZone ||
+    'UTC'
+
+  const query = new URLSearchParams({
+    timeZone
+  })
+
+  return `${path}?${query.toString()}`
+}
+
 export function getTodayChallenge(
   signal?: AbortSignal
 ): Promise<ChallengeMetadataResponse> {
   return requestJson<ChallengeMetadataResponse>(
-    '/api/challenges/today',
+    withTimeZone('/api/challenges/today'),
     { signal }
   )
 }
@@ -24,7 +36,7 @@ export function startGame(
   signal?: AbortSignal
 ): Promise<StartGameResponse> {
   return requestJson<StartGameResponse>(
-    '/api/sessions',
+    withTimeZone('/api/sessions'),
     {
       method: 'POST',
       body: request,

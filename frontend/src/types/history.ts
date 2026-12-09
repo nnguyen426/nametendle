@@ -3,7 +3,11 @@ import type { StartGameResponse } from './api'
 
 export type HistorySession = Pick<
   StartGameResponse,
-  'challengeNumber' | 'prompt' | 'targetCount' | 'startedAt'
+  | 'challengeNumber'
+  | 'scheduledDate'
+  | 'prompt'
+  | 'targetCount'
+  | 'startedAt'
 >
 
 export interface GameHistoryEntry {

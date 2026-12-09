@@ -244,8 +244,11 @@ export async function recordGameProgress(
     return false
   }
 
-  const scheduledDate =
-    startedAt.toISOString().slice(0, 10)
+  const scheduledDate = session.scheduledDate
+
+  if (!isDateString(scheduledDate)) {
+    return false
+  }
 
   const entry: GameHistoryEntry = {
     challengeNumber: session.challengeNumber,

@@ -18,6 +18,7 @@ public class DailyChallengeScheduler
 
     public async Task<ChallengeMetadataResponse?> ScheduleAsync(
         DateOnly date,
+        DateOnly earliestCurrentDate,
         CancellationToken cancellationToken)
     {
         await using var transaction =
@@ -25,13 +26,11 @@ public class DailyChallengeScheduler
                 IsolationLevel.ReadCommitted,
                 cancellationToken);
 
-        // Prevent concurrent scheduling operations.
         await _dbContext.Database.ExecuteSqlRawAsync(
             "LOCK TABLE daily_challenges IN SHARE ROW EXCLUSIVE MODE",
             cancellationToken);
 
-        // Another request may have scheduled this date
-        // while we were waiting for the lock.
+        // Recheck after acquiring the database lock.
         var existing = await _dbContext.DailyChallenges
             .Where(challenge =>
                 challenge.ScheduledDate == date)
@@ -43,75 +42,97 @@ public class DailyChallengeScheduler
         if (existing is not null)
         {
             await transaction.CommitAsync(cancellationToken);
+
             return existing;
         }
 
-        // Do not insert dates before an existing future schedule.
-        var hasFutureSchedule = await _dbContext.DailyChallenges
-            .AnyAsync(
-                challenge => challenge.ScheduledDate > date,
+        var latest = await _dbContext.DailyChallenges
+            .AsNoTracking()
+            .OrderByDescending(challenge =>
+                challenge.ScheduledDate)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var nextDate = latest is null
+            ? earliestCurrentDate
+            : latest.ScheduledDate.AddDays(1);
+
+        var nextNumber = latest is null
+            ? 1
+            : latest.Number + 1;
+
+        // Existing historical schedule entries remain immutable.
+        if (nextDate > date)
+        {
+            return null;
+        }
+
+        DailyChallenge? scheduledChallenge = null;
+
+        // Fill missing dates in chronological order.
+        while (nextDate <= date)
+        {
+            var challengeId = await SelectChallengeIdAsync(
                 cancellationToken);
 
-        if (hasFutureSchedule)
+            if (challengeId is null)
+            {
+                return null;
+            }
+
+            scheduledChallenge = new DailyChallenge
+            {
+                ChallengeId = challengeId.Value,
+                Number = nextNumber,
+                ScheduledDate = nextDate
+            };
+
+            _dbContext.DailyChallenges.Add(
+                scheduledChallenge);
+
+            await _dbContext.SaveChangesAsync(
+                cancellationToken);
+
+            nextDate = nextDate.AddDays(1);
+            nextNumber++;
+        }
+
+        if (scheduledChallenge is null)
         {
             return null;
         }
 
-        var challengeId = await SelectChallengeIdAsync(
+        await transaction.CommitAsync(
             cancellationToken);
 
-        if (challengeId is null)
-        {
-            return null;
-        }
-
-        var latestNumber = await _dbContext.DailyChallenges
-            .MaxAsync(
-                challenge => (int?)challenge.Number,
-                cancellationToken) ?? 0;
-
-        var dailyChallenge = new DailyChallenge
-        {
-            ChallengeId = challengeId.Value,
-            Number = latestNumber + 1,
-            ScheduledDate = date
-        };
-
-        _dbContext.DailyChallenges.Add(dailyChallenge);
-
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        await transaction.CommitAsync(cancellationToken);
-
         return new ChallengeMetadataResponse(
-            dailyChallenge.Number,
-            dailyChallenge.ScheduledDate);
+            scheduledChallenge.Number,
+            scheduledChallenge.ScheduledDate);
     }
 
     private async Task<int?> SelectChallengeIdAsync(
-      CancellationToken cancellationToken)
-  {
-      var unusedChallengeIds = await _dbContext.Challenges
-          .Where(challenge => !challenge.DailyChallenges.Any())
-          .Select(challenge => challenge.Id)
-          .ToListAsync(cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        var unusedChallengeIds = await _dbContext.Challenges
+            .Where(challenge => !challenge.DailyChallenges.Any())
+            .Select(challenge => challenge.Id)
+            .ToListAsync(cancellationToken);
 
-      // Prioritize challenges that have never been scheduled.
-      if (unusedChallengeIds.Count > 0)
-      {
-          var randomIndex = Random.Shared.Next(
-              unusedChallengeIds.Count);
+        // Prioritize challenges that have never been scheduled.
+        if (unusedChallengeIds.Count > 0)
+        {
+            var randomIndex = Random.Shared.Next(
+                unusedChallengeIds.Count);
 
-          return unusedChallengeIds[randomIndex];
-      }
+            return unusedChallengeIds[randomIndex];
+        }
 
-      // Otherwise, reuse the least recently scheduled challenge.
-      return await _dbContext.DailyChallenges
-          .GroupBy(dailyChallenge => dailyChallenge.ChallengeId)
-          .OrderBy(group => group.Max(
-              dailyChallenge => dailyChallenge.ScheduledDate))
-          .ThenBy(group => group.Key)
-          .Select(group => (int?)group.Key)
-          .FirstOrDefaultAsync(cancellationToken);
-  }
+        // Otherwise, reuse the least recently scheduled challenge.
+        return await _dbContext.DailyChallenges
+            .GroupBy(dailyChallenge => dailyChallenge.ChallengeId)
+            .OrderBy(group => group.Max(
+                dailyChallenge => dailyChallenge.ScheduledDate))
+            .ThenBy(group => group.Key)
+            .Select(group => (int?)group.Key)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
 }

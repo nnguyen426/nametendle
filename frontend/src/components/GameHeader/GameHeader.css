@@ -20,6 +20,18 @@
     color var(--duration-normal) var(--easing-standard);
 }
 
+.game-header-daily {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.game-header .game-header-countdown {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .game-header,
   .game-header span {

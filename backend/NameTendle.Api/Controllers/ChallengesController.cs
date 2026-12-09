@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using NameTendle.Api.Dtos;
 using NameTendle.Api.Services;
+using NameTendle.Api.Utilities;
 
 namespace NameTendle.Api.Controllers;
 
@@ -20,12 +21,24 @@ public class ChallengesController : ControllerBase
         Location = ResponseCacheLocation.None,
         NoStore = true)]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ChallengeMetadataResponse>> GetToday(
+        [FromQuery] string? timeZone,
         CancellationToken cancellationToken)
     {
+        var resolvedTimeZone =
+            ChallengeCalendar.ResolveTimeZone(timeZone);
+
+        if (resolvedTimeZone is null)
+        {
+            return BadRequest("Invalid time zone.");
+        }
+
         var challenge = await _challengeService
-            .GetTodayChallengeAsync(cancellationToken);
+            .GetTodayChallengeAsync(
+                resolvedTimeZone,
+                cancellationToken);
 
         if (challenge is null)
         {

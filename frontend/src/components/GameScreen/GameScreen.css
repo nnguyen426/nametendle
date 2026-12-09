@@ -114,3 +114,7 @@
     animation: none;
   }
 }
+
+.game-next-challenge-button {
+  margin-top: 12px;
+}

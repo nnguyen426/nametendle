@@ -23,6 +23,8 @@ interface GameScreenProps {
   startedAt: number
   initialProgress: SessionProgressResponse | null
   historySession: HistorySession
+  nextChallengeAvailable: boolean
+  onNextChallenge: () => void
 }
 
 type ResultsVisibility = 'pending' | 'open' | 'closed'
@@ -37,7 +39,9 @@ function GameScreen({
   hideTimer,
   startedAt,
   initialProgress,
-  historySession
+  historySession,
+  nextChallengeAvailable,
+  onNextChallenge
 }: GameScreenProps) {
   const {
     acceptedAnswers,
@@ -351,6 +355,18 @@ function GameScreen({
           Give up
         </button>
       )}
+
+      {nextChallengeAvailable &&
+        (isFinished || isUnavailable) && (
+          <button
+            type="button"
+            className="button button--secondary button--full-width game-next-challenge-button"
+            disabled={isBusy}
+            onClick={onNextChallenge}
+          >
+            Play today's challenge
+          </button>
+        )}
 
       <GiveUpConfirmation
         isOpen={giveUpVisibility === 'open'}

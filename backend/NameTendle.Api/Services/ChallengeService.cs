@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NameTendle.Api.Data;
 using NameTendle.Api.Dtos;
+using NameTendle.Api.Utilities;
 
 namespace NameTendle.Api.Services;
 
@@ -21,17 +22,22 @@ public class ChallengeService
     }
 
     public async Task<ChallengeMetadataResponse?> GetTodayChallengeAsync(
+        TimeZoneInfo timeZone,
         CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(
-            _timeProvider.GetUtcNow().UtcDateTime);
+        var now = _timeProvider.GetUtcNow();
+
+        var today = ChallengeCalendar.GetDate(
+            now,
+            timeZone);
 
         var existing = await _dbContext.DailyChallenges
             .Where(dailyChallenge =>
                 dailyChallenge.ScheduledDate == today)
-            .Select(dailyChallenge => new ChallengeMetadataResponse(
-                dailyChallenge.Number,
-                dailyChallenge.ScheduledDate))
+            .Select(dailyChallenge =>
+                new ChallengeMetadataResponse(
+                    dailyChallenge.Number,
+                    dailyChallenge.ScheduledDate))
             .SingleOrDefaultAsync(cancellationToken);
 
         if (existing is not null)
@@ -41,6 +47,7 @@ public class ChallengeService
 
         return await _scheduler.ScheduleAsync(
             today,
+            ChallengeCalendar.GetEarliestCurrentDate(now),
             cancellationToken);
     }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { getTodayChallenge } from '../api/nameTendleApi'
 import { ApiError } from '../api/ApiError'
 import type { ChallengeMetadataResponse } from '../types/api'
@@ -65,10 +65,10 @@ export function useDailyChallenge() {
     return () => controller.abort()
   }, [requestVersion])
 
-  function reload() {
+  const reload = useCallback(() => {
     setState({ status: 'loading' })
     setRequestVersion(previous => previous + 1)
-  }
+  }, [])
 
   return {
     state,

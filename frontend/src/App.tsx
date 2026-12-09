@@ -12,6 +12,7 @@ import type {
 import { startGame } from './api/nameTendleApi'
 import { ApiError } from './api/ApiError'
 import { useDailyChallenge } from './hooks/useDailyChallenge'
+import { useLocalDate } from './hooks/useLocalDate'
 import { useSessionRecovery } from './hooks/useSessionRecovery'
 import {
   loadGameSettings,
@@ -57,11 +58,22 @@ function App() {
 
   const startInProgressRef = useRef(false)
 
+  const localDate = useLocalDate()
+
+  const previousLocalDateRef = useRef(localDate)
+
   const restoredSession: GameSession | null =
     recoveryState.status === 'ready' &&
     challengeState.status === 'ready' &&
-    recoveryState.session.challengeNumber ===
-      challengeState.challenge.number
+    (
+      recoveryState.session.challengeNumber ===
+        challengeState.challenge.number ||
+      (
+        recoveryState.session.sessionStatus === 'active' &&
+        recoveryState.session.scheduledDate <
+          challengeState.challenge.scheduledDate
+      )
+    )
       ? {
           settings: {
             ...settings,
@@ -99,6 +111,29 @@ function App() {
     }
   }, [challengeState])
 
+  const hasSession = session !== null
+
+  useEffect(() => {
+    if (
+      previousLocalDateRef.current === localDate ||
+      hasSession ||
+      isStarting
+    ) {
+      return
+    }
+
+    previousLocalDateRef.current = localDate
+
+    reloadChallenge()
+    reloadSession()
+  }, [
+    localDate,
+    hasSession,
+    isStarting,
+    reloadChallenge,
+    reloadSession
+  ])
+
   function handleSettingsChange(
     nextSettings: GameSettings
   ) {
@@ -116,6 +151,16 @@ function App() {
     if (recoveryState.status === 'error') {
       reloadSession()
     }
+  }
+
+  function handleNextChallenge() {
+    previousLocalDateRef.current = localDate
+
+    setStartedSession(null)
+    setStartError(null)
+
+    reloadChallenge()
+    reloadSession()
   }
 
   async function handleStart() {
@@ -193,6 +238,12 @@ function App() {
       ? challengeState.challenge.number
       : null)
 
+  const scheduledDate =
+    session?.response.scheduledDate ??
+    (challengeState.status === 'ready'
+      ? challengeState.challenge.scheduledDate
+      : null)
+
   const errorMessage =
     recoveryState.status === 'error'
       ? recoveryState.message
@@ -206,7 +257,10 @@ function App() {
 
   return (
     <div className="app-shell">
-      <GameHeader challengeNumber={challengeNumber} />
+      <GameHeader
+        challengeNumber={challengeNumber}
+        scheduledDate={scheduledDate}
+      />
 
       {session === null ? (
         <HomeScreen
@@ -235,6 +289,10 @@ function App() {
           startedAt={session.displayStartedAt}
           initialProgress={session.initialProgress}
           historySession={session.response}
+          nextChallengeAvailable={
+            localDate > session.response.scheduledDate
+          }
+          onNextChallenge={handleNextChallenge}
         />
       )}
     </div>

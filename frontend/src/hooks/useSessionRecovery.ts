@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { getCurrentSession } from '../api/nameTendleApi'
 import { ApiError } from '../api/ApiError'
 import { recordGameProgress } from '../storage/gameHistoryStorage'
@@ -87,10 +87,10 @@ export function useSessionRecovery() {
     return () => controller.abort()
   }, [requestVersion])
 
-  function reload() {
+  const reload = useCallback(() => {
     setState({ status: 'loading' })
     setRequestVersion(previous => previous + 1)
-  }
+  }, [])
 
   return {
     state,

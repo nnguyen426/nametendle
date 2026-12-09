@@ -4,6 +4,7 @@ using NameTendle.Api.Dtos.Statistics;
 using NameTendle.Api.Models.GameSessions;
 using NameTendle.Api.Security;
 using NameTendle.Api.Services;
+using NameTendle.Api.Utilities;
 
 namespace NameTendle.Api.Controllers;
 
@@ -33,8 +34,17 @@ public class SessionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<StartGameResponse>> StartGame(
         [FromBody] StartGameRequest request,
+        [FromQuery] string? timeZone,
         CancellationToken cancellationToken)
     {
+        var resolvedTimeZone =
+            ChallengeCalendar.ResolveTimeZone(timeZone);
+
+        if (resolvedTimeZone is null)
+        {
+            return BadRequest("Invalid time zone.");
+        }
+
         if (
             TryReadSessionCookie(out var existingSessionId) &&
             await _gameSessionService.SessionMatchesChallengeAsync(
@@ -52,6 +62,7 @@ public class SessionsController : ControllerBase
         var session = await _gameSessionService.StartGameAsync(
             request.ChallengeNumber,
             request.TargetCount,
+            resolvedTimeZone,
             cancellationToken);
 
         if (session is null)
@@ -78,6 +89,7 @@ public class SessionsController : ControllerBase
             SessionKey: GameSessionCredential.GetSessionKey(
                 session.SessionId),
             ChallengeNumber: session.ChallengeNumber,
+            ScheduledDate: session.ScheduledDate,
             Prompt: session.Prompt,
             TargetCount: session.TargetCount,
             StartedAt: session.StartedAt,
