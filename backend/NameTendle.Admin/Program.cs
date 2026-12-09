@@ -1,8 +1,6 @@
 ﻿using System.Text.Json;
-using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
-using NameTendle.Admin.Models;
 using NameTendle.Admin.Services;
 using NameTendle.Api.Data;
 using Npgsql;
@@ -27,19 +25,7 @@ try
 {
     var json = await File.ReadAllTextAsync(filePath);
 
-    var jsonOptions = new JsonSerializerOptions
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-
-        UnmappedMemberHandling =
-            JsonUnmappedMemberHandling.Disallow,
-
-        AllowDuplicateProperties = false
-    };
-
-    var file = JsonSerializer.Deserialize<ChallengeFile>(
-        json,
-        jsonOptions);
+    var file = ChallengeFileReader.Deserialize(json);
 
     if (file is null)
     {
