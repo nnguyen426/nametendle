@@ -19,6 +19,7 @@ var allowedOrigins = builder.Configuration
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 
 builder.Services.AddScoped<ChallengeService>();
+builder.Services.AddScoped<DailyChallengeScheduler>();
 builder.Services.AddScoped<AnswerCatalogService>();
 builder.Services.AddSingleton<AnswerValidationService>();
 builder.Services.AddScoped<GameSessionService>();

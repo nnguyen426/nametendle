@@ -5,8 +5,8 @@ public static class StatisticsRules
     public const short NormalTargetCount = 10;
     public const short HardTargetCount = 20;
 
-    public const int NormalBucketSizeMs = 15_000;
-    public const int HardBucketSizeMs = 30_000;
+    public const int NormalBucketSizeMs = 10_000;
+    public const int HardBucketSizeMs = 20_000;
 
     public const int HistogramBucketCount = 13;
     public const short OverflowBucketIndex = 12;
