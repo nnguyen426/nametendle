@@ -50,10 +50,24 @@ public class StatisticsAggregationService
             targetCount,
             bucketIndex,
             cancellationToken);
+    }
 
-        await IncrementAnswerStatisticsAsync(
-            session,
-            targetCount,
+    public async Task RecordFinalizedSessionAsync(
+        GameSession session,
+        CancellationToken cancellationToken)
+    {
+        EnsureTransaction();
+
+        if (session.Status is not (
+            GameSessionStatus.Completed or
+            GameSessionStatus.GaveUp))
+        {
+            throw new InvalidOperationException(
+                "The session must be finalized.");
+        }
+
+        await RecordFinalizedSessionsAsync(
+            [session],
             cancellationToken);
     }
 
@@ -94,9 +108,12 @@ public class StatisticsAggregationService
                 "The cleanup batch contains an unexpired session.");
         }
 
-        var unfinishedCounts = sessions
+        var activeSessions = sessions
             .Where(session =>
                 session.Status == GameSessionStatus.Active)
+            .ToArray();
+
+        var unfinishedCounts = activeSessions
             .SelectMany(session =>
                 GetUnfinishedTargetCounts(session)
                     .Select(targetCount => new
@@ -127,6 +144,10 @@ public class StatisticsAggregationService
                 outcome.Increment,
                 cancellationToken);
         }
+
+        await RecordFinalizedSessionsAsync(
+            activeSessions,
+            cancellationToken);
     }
 
     private static IEnumerable<short> GetUnfinishedTargetCounts(
@@ -177,74 +198,118 @@ public class StatisticsAggregationService
             cancellationToken);
     }
 
-    private async Task IncrementAnswerStatisticsAsync(
-        GameSession session,
-        short targetCount,
+    private async Task RecordFinalizedSessionsAsync(
+        IReadOnlyList<GameSession> sessions,
         CancellationToken cancellationToken)
     {
-        var isNormal =
-            targetCount == StatisticsRules.NormalTargetCount;
+        EnsureTransaction();
 
-        long normalIncrement = isNormal ? 1 : 0;
-        long hardIncrement = isNormal ? 0 : 1;
-
-        var affectedRows =
-            await _dbContext.Database.ExecuteSqlInterpolatedAsync(
-                $"""
-                WITH eligible_answers AS (
-                    SELECT answer_id, position
-                    FROM session_answers
-                    WHERE session_id = {session.Id}
-                      AND position <= {targetCount}
-                )
-                INSERT INTO answer_statistics (
-                    daily_challenge_id,
-                    challenge_id,
-                    answer_id,
-                    normal_count,
-                    hard_count,
-                    overall_count
-                )
-                SELECT
-                    {session.DailyChallengeId},
-                    {session.ChallengeId},
-                    answer_id,
-                    {normalIncrement},
-                    {hardIncrement},
-                    1
-                FROM eligible_answers
-                ORDER BY answer_id
-                ON CONFLICT (daily_challenge_id, answer_id)
-                DO UPDATE SET
-                    normal_count =
-                        answer_statistics.normal_count
-                        + EXCLUDED.normal_count,
-                    hard_count =
-                        answer_statistics.hard_count
-                        + EXCLUDED.hard_count,
-                    overall_count =
-                        answer_statistics.overall_count
-                        + CASE
-                            WHEN {targetCount} = 20
-                                AND EXISTS (
-                                    SELECT 1
-                                    FROM eligible_answers AS eligible
-                                    WHERE eligible.answer_id =
-                                        EXCLUDED.answer_id
-                                      AND eligible.position <= 10
-                                )
-                            THEN 0
-                            ELSE 1
-                          END
-                """,
-                cancellationToken);
-
-        if (affectedRows != targetCount)
+        if (sessions.Count == 0)
         {
-            throw new InvalidOperationException(
-                "The number of aggregated answers does not " +
-                "match the completed milestone.");
+            return;
         }
+
+        var finalizedCounts = sessions
+            .GroupBy(session => new
+            {
+                session.DailyChallengeId,
+                session.TargetCount
+            })
+            .Select(group => new
+            {
+                group.Key.DailyChallengeId,
+                group.Key.TargetCount,
+                Increment = group.LongCount()
+            })
+            .OrderBy(group => group.DailyChallengeId)
+            .ThenBy(group => group.TargetCount)
+            .ToArray();
+
+        foreach (var outcome in finalizedCounts)
+        {
+            await IncrementFinalizedSessionCountAsync(
+                outcome.DailyChallengeId,
+                outcome.TargetCount,
+                outcome.Increment,
+                cancellationToken);
+        }
+
+        var sessionIds = sessions
+            .Select(session => session.Id)
+            .ToArray();
+
+        await _dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO answer_statistics (
+                daily_challenge_id,
+                challenge_id,
+                answer_id,
+                normal_count,
+                hard_count
+            )
+            SELECT
+                gs.daily_challenge_id,
+                gs.challenge_id,
+                sa.answer_id,
+                COUNT(*) FILTER (
+                    WHERE gs.target_count =
+                        {StatisticsRules.NormalTargetCount}
+                ),
+                COUNT(*) FILTER (
+                    WHERE gs.target_count =
+                        {StatisticsRules.HardTargetCount}
+                )
+            FROM game_sessions AS gs
+            INNER JOIN session_answers AS sa
+                ON sa.session_id = gs.id
+            WHERE gs.id = ANY({sessionIds})
+            GROUP BY
+                gs.daily_challenge_id,
+                gs.challenge_id,
+                sa.answer_id
+            ORDER BY
+                gs.daily_challenge_id,
+                sa.answer_id
+            ON CONFLICT (daily_challenge_id, answer_id)
+            DO UPDATE SET
+                normal_count =
+                    answer_statistics.normal_count
+                    + EXCLUDED.normal_count,
+                hard_count =
+                    answer_statistics.hard_count
+                    + EXCLUDED.hard_count
+            """,
+            cancellationToken);
+    }
+
+    private async Task IncrementFinalizedSessionCountAsync(
+        int dailyChallengeId,
+        short targetCount,
+        long increment,
+        CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
+            increment);
+
+        await _dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO daily_outcome_statistics (
+                daily_challenge_id,
+                target_count,
+                finalized_session_count
+            )
+            VALUES (
+                {dailyChallengeId},
+                {targetCount},
+                {increment}
+            )
+            ON CONFLICT (daily_challenge_id, target_count)
+            DO UPDATE SET
+                finalized_session_count =
+                    daily_outcome_statistics.finalized_session_count
+                    + EXCLUDED.finalized_session_count
+            """,
+            cancellationToken);
     }
 
     private async Task IncrementUnfinishedAsync(

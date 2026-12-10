@@ -19,6 +19,10 @@ public class DailyOutcomeStatisticConfiguration
             table.HasCheckConstraint(
                 "ck_daily_outcomes_unfinished_count",
                 "unfinished_count >= 0");
+
+            table.HasCheckConstraint(
+                "ck_daily_outcomes_finalized_session_count",
+                "finalized_session_count >= 0");
         });
 
         builder.HasKey(statistic => new
@@ -35,6 +39,10 @@ public class DailyOutcomeStatisticConfiguration
 
         builder.Property(statistic => statistic.UnfinishedCount)
             .HasColumnName("unfinished_count")
+            .HasDefaultValue(0L);
+
+        builder.Property(statistic => statistic.FinalizedSessionCount)
+            .HasColumnName("finalized_session_count")
             .HasDefaultValue(0L);
 
         builder.HasOne(statistic => statistic.DailyChallenge)

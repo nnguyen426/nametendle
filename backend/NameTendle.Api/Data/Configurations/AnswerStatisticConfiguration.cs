@@ -17,15 +17,6 @@ public class AnswerStatisticConfiguration
                 """
                 normal_count >= 0
                 AND hard_count >= 0
-                AND overall_count >= 0
-                """);
-
-            table.HasCheckConstraint(
-                "ck_answer_statistics_overall_count",
-                """
-                overall_count >= normal_count
-                AND overall_count >= hard_count
-                AND overall_count - normal_count <= hard_count
                 """);
         });
 
@@ -52,9 +43,7 @@ public class AnswerStatisticConfiguration
             .HasColumnName("hard_count")
             .HasDefaultValue(0L);
 
-        builder.Property(statistic => statistic.OverallCount)
-            .HasColumnName("overall_count")
-            .HasDefaultValue(0L);
+        builder.Ignore(statistic => statistic.OverallCount);
 
         builder.HasOne(statistic => statistic.DailyChallenge)
             .WithMany()

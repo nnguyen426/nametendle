@@ -305,7 +305,8 @@ public class GameSessionServiceTests :
         Assert.Null(halfway.HardCompletionTimeMs);
         Assert.Null(halfway.FinishedAt);
 
-        // Normal statistics should already be persisted.
+        // The normal completion histogram is persisted,
+        // but popularity waits until the session is finalized.
         await using (var dbContext =
             _fixture.CreateDbContext())
         {
@@ -317,9 +318,11 @@ public class GameSessionServiceTests :
             Assert.Equal(2, normalBucket.BucketIndex);
             Assert.Equal(1L, normalBucket.CompletionCount);
 
-            Assert.Equal(
-                10,
-                await dbContext.AnswerStatistics.CountAsync());
+            Assert.Empty(
+                await dbContext.AnswerStatistics.ToListAsync());
+
+            Assert.Empty(
+                await dbContext.DailyOutcomeStatistics.ToListAsync());
         }
 
         var completed = await SubmitRangeAsync(
@@ -347,21 +350,16 @@ public class GameSessionServiceTests :
 
         Assert.Equal(20, stats.AnswerPopularity.Count);
 
-        foreach (var popularity in stats.AnswerPopularity)
+        Assert.All(stats.AnswerPopularity, popularity =>
         {
-            var expectedNormalCount =
-                popularity.Position <= 10 ? 1L : 0L;
-
-            Assert.Equal(
-                expectedNormalCount,
-                popularity.NormalCount);
-
+            Assert.Equal(0L, popularity.NormalCount);
             Assert.Equal(1L, popularity.HardCount);
-
-            // Crucial: the first 10 answers are not
-            // counted twice in overall popularity.
             Assert.Equal(1L, popularity.OverallCount);
-        }
+
+            Assert.Null(popularity.NormalPopularityPercent);
+            Assert.Equal(100m, popularity.HardPopularityPercent);
+            Assert.Equal(100m, popularity.OverallPopularityPercent);
+        });
 
         await using var verificationContext =
             _fixture.CreateDbContext();
@@ -380,10 +378,20 @@ public class GameSessionServiceTests :
             2,
             await verificationContext
                 .CompletionHistogramBuckets.CountAsync());
+
+        var outcome = Assert.Single(
+            await verificationContext.DailyOutcomeStatistics
+                .ToListAsync());
+
+        Assert.Equal(20, outcome.TargetCount);
+        Assert.Equal(1L, outcome.FinalizedSessionCount);
+        Assert.Equal(0L, outcome.UnfinishedCount);
     }
 
     [Theory]
+    [InlineData(10, 0, 1L, 0L)]
     [InlineData(10, 3, 1L, 0L)]
+    [InlineData(20, 0, 1L, 1L)]
     [InlineData(20, 3, 1L, 1L)]
     [InlineData(20, 12, 0L, 1L)]
     public async Task GiveUpAsync_PartialGame_RecordsExpectedUnfinishedCounts(
@@ -394,10 +402,13 @@ public class GameSessionServiceTests :
     {
         var started = await StartAsync(targetCount);
 
-        await SubmitRangeAsync(
-            started.SessionId,
-            1,
-            correctCount);
+        if (correctCount > 0)
+        {
+            await SubmitRangeAsync(
+                started.SessionId,
+                1,
+                correctCount);
+        }
 
         var result = await WithServiceAsync(
             service => service.GiveUpAsync(
@@ -452,12 +463,43 @@ public class GameSessionServiceTests :
 
         Assert.Equal(0L, stats.Hard.CompletedCount);
 
+        Assert.Equal(
+            correctCount,
+            stats.AnswerPopularity.Count);
+
+        Assert.All(stats.AnswerPopularity, popularity =>
+        {
+            Assert.Equal(
+                targetCount == 10 ? 1L : 0L,
+                popularity.NormalCount);
+
+            Assert.Equal(
+                targetCount == 20 ? 1L : 0L,
+                popularity.HardCount);
+
+            Assert.Equal(1L, popularity.OverallCount);
+            Assert.Equal(100m, popularity.OverallPopularityPercent);
+        });
+
         await using var dbContext =
             _fixture.CreateDbContext();
 
         Assert.Equal(
-            correctCount >= 10 ? 10 : 0,
+            correctCount,
             await dbContext.AnswerStatistics.CountAsync());
+
+        var outcomes = await dbContext.DailyOutcomeStatistics
+            .ToListAsync();
+
+        Assert.Equal(
+            1L,
+            outcomes.Sum(outcome => outcome.FinalizedSessionCount));
+
+        var finalizedOutcome = Assert.Single(
+            outcomes,
+            outcome => outcome.TargetCount == targetCount);
+
+        Assert.Equal(1L, finalizedOutcome.FinalizedSessionCount);
     }
 
     [Fact]
@@ -536,9 +578,41 @@ public class GameSessionServiceTests :
         Assert.Equal(1L, histogram.CompletionCount);
 
         // Historical aggregate statistics survive cleanup.
-        Assert.Equal(
-            10,
-            await dbContext.AnswerStatistics.CountAsync());
+        // The expired hard-mode game contributes its three answers.
+        var answerStatistics = await dbContext.AnswerStatistics
+            .Include(statistic => statistic.Answer)
+            .ToListAsync();
+
+        Assert.Equal(10, answerStatistics.Count);
+
+        Assert.All(answerStatistics, statistic =>
+        {
+            Assert.Equal(1L, statistic.NormalCount);
+        });
+
+        var sharedAnswer = Assert.Single(
+            answerStatistics,
+            statistic => statistic.Answer.DisplayName == "Answer 01");
+
+        Assert.Equal(1L, sharedAnswer.NormalCount);
+        Assert.Equal(1L, sharedAnswer.HardCount);
+        Assert.Equal(2L, sharedAnswer.OverallCount);
+
+        var normalOnlyAnswer = Assert.Single(
+            answerStatistics,
+            statistic => statistic.Answer.DisplayName == "Answer 04");
+
+        Assert.Equal(1L, normalOnlyAnswer.NormalCount);
+        Assert.Equal(0L, normalOnlyAnswer.HardCount);
+        Assert.Equal(1L, normalOnlyAnswer.OverallCount);
+
+        var finalizedCounts = await dbContext.DailyOutcomeStatistics
+            .ToDictionaryAsync(
+                outcome => outcome.TargetCount,
+                outcome => outcome.FinalizedSessionCount);
+
+        Assert.Equal(1L, finalizedCounts[10]);
+        Assert.Equal(1L, finalizedCounts[20]);
 
         var secondCleanup =
             await cleanupService.CleanupBatchAsync(
@@ -811,6 +885,12 @@ public class GameSessionServiceTests :
             Assert.Equal(1L, statistic.NormalCount);
             Assert.Equal(1L, statistic.OverallCount);
         });
+
+        var outcome = Assert.Single(
+            await dbContext.DailyOutcomeStatistics.ToListAsync());
+
+        Assert.Equal(10, outcome.TargetCount);
+        Assert.Equal(1L, outcome.FinalizedSessionCount);
     }
 
     [Fact]
@@ -870,12 +950,23 @@ public class GameSessionServiceTests :
         Assert.Equal(
             20,
             await dbContext.SessionAnswers.CountAsync());
+
+        var outcome = Assert.Single(
+            await dbContext.DailyOutcomeStatistics.ToListAsync());
+
+        Assert.Equal(10, outcome.TargetCount);
+        Assert.Equal(2L, outcome.FinalizedSessionCount);
     }
 
     [Fact]
     public async Task GiveUpAsync_ConcurrentRequests_RecordsUnfinishedOnlyOnce()
     {
         var started = await StartAsync(20);
+
+        await SubmitRangeAsync(
+            started.SessionId,
+            1,
+            2);
 
         var results = await ConcurrentOperations.RunAsync(
             () => WithServiceAsync(
@@ -916,6 +1007,26 @@ public class GameSessionServiceTests :
         Assert.Empty(
             await dbContext.CompletionHistogramBuckets
                 .ToListAsync());
+
+        var finalizedCounts = await dbContext.DailyOutcomeStatistics
+            .ToDictionaryAsync(
+                outcome => outcome.TargetCount,
+                outcome => outcome.FinalizedSessionCount);
+
+        Assert.Equal(0L, finalizedCounts[10]);
+        Assert.Equal(1L, finalizedCounts[20]);
+
+        var answerStatistics =
+            await dbContext.AnswerStatistics.ToListAsync();
+
+        Assert.Equal(2, answerStatistics.Count);
+
+        Assert.All(answerStatistics, statistic =>
+        {
+            Assert.Equal(0L, statistic.NormalCount);
+            Assert.Equal(1L, statistic.HardCount);
+            Assert.Equal(1L, statistic.OverallCount);
+        });
     }
 
     [Fact]
@@ -938,7 +1049,7 @@ public class GameSessionServiceTests :
             """
             ALTER TABLE answer_statistics
             ADD CONSTRAINT ck_test_force_failure
-            CHECK (overall_count = 0);
+            CHECK (normal_count + hard_count = 0);
             """);
 
         try
@@ -980,6 +1091,10 @@ public class GameSessionServiceTests :
             Assert.Empty(
                 await dbContext.AnswerStatistics
                     .ToListAsync());
+            
+            Assert.Empty(
+                await dbContext.DailyOutcomeStatistics
+                    .ToListAsync());
         }
         finally
         {
@@ -1006,6 +1121,122 @@ public class GameSessionServiceTests :
                 .ToListAsync());
 
         Assert.Equal(1L, bucket.CompletionCount);
+
+        var outcome = Assert.Single(
+            await dbContext.DailyOutcomeStatistics
+                .AsNoTracking()
+                .ToListAsync());
+
+        Assert.Equal(1L, outcome.FinalizedSessionCount);
+    }
+
+    [Fact]
+    public async Task Statistics_MixedSessionOutcomes_UsesFinalizedSessionDenominators()
+    {
+        // Player A: completed normal mode.
+        var normalCompleted = await StartAsync();
+
+        await SubmitRangeAsync(
+            normalCompleted.SessionId,
+            1,
+            10);
+
+        // Player B: gives up with zero answers.
+        var normalAbandoned = await StartAsync();
+
+        await WithServiceAsync(
+            service => service.GiveUpAsync(
+                normalAbandoned.SessionId,
+                CancellationToken.None));
+
+        // Player C: gives up after reaching the normal milestone.
+        var hardAbandoned = await StartAsync(20);
+
+        await SubmitRangeAsync(
+            hardAbandoned.SessionId,
+            2,
+            13);
+
+        await WithServiceAsync(
+            service => service.GiveUpAsync(
+                hardAbandoned.SessionId,
+                CancellationToken.None));
+
+        // Player D: reaches the normal milestone,
+        // but has not finalized their session.
+        var hardActive = await StartAsync(20);
+
+        await SubmitRangeAsync(
+            hardActive.SessionId,
+            1,
+            10);
+
+        var stats = await GetStatisticsAsync(
+            hardAbandoned.SessionId);
+
+        // Completion statistics remain milestone-based.
+        Assert.Equal(3L, stats.Normal.CompletedCount);
+        Assert.Equal(1L, stats.Normal.UnfinishedCount);
+
+        Assert.Equal(0L, stats.Hard.CompletedCount);
+        Assert.Equal(1L, stats.Hard.UnfinishedCount);
+
+        // Answer 02 was submitted by one finalized normal
+        // session and one finalized hard session.
+        var sharedAnswer = Assert.Single(
+            stats.AnswerPopularity,
+            answer => answer.Name == "Answer 02");
+
+        Assert.Equal(1L, sharedAnswer.NormalCount);
+        Assert.Equal(1L, sharedAnswer.HardCount);
+        Assert.Equal(2L, sharedAnswer.OverallCount);
+
+        Assert.Equal(50m, sharedAnswer.NormalPopularityPercent);
+        Assert.Equal(100m, sharedAnswer.HardPopularityPercent);
+        Assert.Equal(66.67m, sharedAnswer.OverallPopularityPercent);
+
+        // Answer 11 was submitted only by the hard-mode
+        // player who gave up.
+        var hardOnlyAnswer = Assert.Single(
+            stats.AnswerPopularity,
+            answer => answer.Name == "Answer 11");
+
+        Assert.Equal(0L, hardOnlyAnswer.NormalCount);
+        Assert.Equal(1L, hardOnlyAnswer.HardCount);
+        Assert.Equal(1L, hardOnlyAnswer.OverallCount);
+
+        Assert.Equal(0m, hardOnlyAnswer.NormalPopularityPercent);
+        Assert.Equal(100m, hardOnlyAnswer.HardPopularityPercent);
+        Assert.Equal(33.33m, hardOnlyAnswer.OverallPopularityPercent);
+
+        // Rankings use the same finalized-session denominator.
+        var mostCommon = Assert.Single(
+            stats.MostCommonAnswers,
+            answer => answer.Name == "Answer 02");
+
+        Assert.Equal(2L, mostCommon.OverallCount);
+        Assert.Equal(66.67m, mostCommon.OverallPopularityPercent);
+
+        var rareAnswer = Assert.Single(
+            stats.RarestAnswers,
+            answer => answer.Name == "Answer 11");
+
+        Assert.Equal(1L, rareAnswer.OverallCount);
+        Assert.Equal(33.33m, rareAnswer.OverallPopularityPercent);
+
+        Assert.All(stats.RarestAnswers, answer =>
+            Assert.True(answer.OverallCount > 0));
+
+        await using var dbContext =
+            _fixture.CreateDbContext();
+
+        var finalizedCounts = await dbContext.DailyOutcomeStatistics
+            .ToDictionaryAsync(
+                outcome => outcome.TargetCount,
+                outcome => outcome.FinalizedSessionCount);
+
+        Assert.Equal(2L, finalizedCounts[10]);
+        Assert.Equal(1L, finalizedCounts[20]);
     }
 
     // Test helpers

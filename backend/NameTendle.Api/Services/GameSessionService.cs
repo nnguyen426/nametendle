@@ -252,6 +252,13 @@ public class GameSessionService
                     StatisticsRules.HardTargetCount,
                     cancellationToken);
             }
+
+            if (session.Status == GameSessionStatus.Completed)
+            {
+                await _statisticsAggregationService.RecordFinalizedSessionAsync(
+                    session,
+                    cancellationToken);
+            }
         }
 
         var response = CreateSubmissionResponse(
@@ -319,6 +326,10 @@ public class GameSessionService
             await _dbContext.SaveChangesAsync(cancellationToken);
 
             await _statisticsAggregationService.RecordUnfinishedAsync(
+                session,
+                cancellationToken);
+
+            await _statisticsAggregationService.RecordFinalizedSessionAsync(
                 session,
                 cancellationToken);
         }

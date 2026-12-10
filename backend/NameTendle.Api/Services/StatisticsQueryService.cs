@@ -81,15 +81,33 @@ public class StatisticsQueryService
                         session.DailyChallengeId)
                 .ToListAsync(cancellationToken);
 
-        var unfinishedCounts =
+        var outcomeStatistics =
             await _dbContext.DailyOutcomeStatistics
+                .AsNoTracking()
                 .Where(statistic =>
                     statistic.DailyChallengeId ==
                         session.DailyChallengeId)
                 .ToDictionaryAsync(
                     statistic => statistic.TargetCount,
-                    statistic => statistic.UnfinishedCount,
                     cancellationToken);
+
+        var unfinishedCounts = outcomeStatistics
+            .ToDictionary(
+                entry => entry.Key,
+                entry => entry.Value.UnfinishedCount);
+
+        var finalizedNormalSessions =
+            outcomeStatistics.GetValueOrDefault(
+                StatisticsRules.NormalTargetCount)
+                ?.FinalizedSessionCount ?? 0L;
+
+        var finalizedHardSessions =
+            outcomeStatistics.GetValueOrDefault(
+                StatisticsRules.HardTargetCount)
+                ?.FinalizedSessionCount ?? 0L;
+
+        var totalFinalizedSessions =
+            finalizedNormalSessions + finalizedHardSessions;
 
         var normalHistogram = BuildHistogram(
             StatisticsRules.NormalTargetCount,
@@ -125,18 +143,18 @@ public class StatisticsQueryService
         var answerPopularity = BuildAnswerPopularity(
             session.AcceptedAnswers,
             answerStatistics,
-            normalHistogram.CompletedCount,
-            hardHistogram.CompletedCount);
+            finalizedNormalSessions,
+            finalizedHardSessions);
 
         var mostCommonAnswers = await GetRankedAnswersAsync(
             session.DailyChallengeId,
-            normalHistogram.CompletedCount,
+            totalFinalizedSessions,
             mostCommon: true,
             cancellationToken: cancellationToken);
 
         var rarestAnswers = await GetRankedAnswersAsync(
             session.DailyChallengeId,
-            normalHistogram.CompletedCount,
+            totalFinalizedSessions,
             mostCommon: false,
             cancellationToken: cancellationToken);
 
@@ -157,7 +175,7 @@ public class StatisticsQueryService
 
     private async Task<IReadOnlyList<RankedAnswerResponse>> GetRankedAnswersAsync(
         int dailyChallengeId,
-        long normalCompletions,
+        long totalFinalizedSessions,
         bool mostCommon,
         CancellationToken cancellationToken)
     {
@@ -165,13 +183,13 @@ public class StatisticsQueryService
             .AsNoTracking()
             .Where(statistic =>
                 statistic.DailyChallengeId == dailyChallengeId &&
-                statistic.OverallCount > 0);
+                statistic.NormalCount + statistic.HardCount > 0);
 
         var orderedQuery = mostCommon
-            ? query.OrderByDescending(
-                statistic => statistic.OverallCount)
-            : query.OrderBy(
-                statistic => statistic.OverallCount);
+            ? query.OrderByDescending(statistic =>
+                statistic.NormalCount + statistic.HardCount)
+            : query.OrderBy(statistic =>
+                statistic.NormalCount + statistic.HardCount);
 
         var rows = await orderedQuery
             .ThenBy(statistic => statistic.Answer.DisplayName)
@@ -181,7 +199,8 @@ public class StatisticsQueryService
             {
                 statistic.AnswerId,
                 statistic.Answer.DisplayName,
-                statistic.OverallCount
+                OverallCount =
+                    statistic.NormalCount + statistic.HardCount
             })
             .ToListAsync(cancellationToken);
 
@@ -193,7 +212,7 @@ public class StatisticsQueryService
                 OverallPopularityPercent:
                     StatisticsRules.CalculatePercentage(
                         row.OverallCount,
-                        normalCompletions)))
+                        totalFinalizedSessions)))
             .ToArray();
 
         return Array.AsReadOnly(results);
@@ -232,9 +251,12 @@ public class StatisticsQueryService
         BuildAnswerPopularity(
             IReadOnlyList<AcceptedAnswerResponse> acceptedAnswers,
             IReadOnlyDictionary<int, AnswerStatistic> statistics,
-            long normalCompletions,
-            long hardCompletions)
+            long finalizedNormalSessions,
+            long finalizedHardSessions)
     {
+        var totalFinalizedSessions =
+            finalizedNormalSessions + finalizedHardSessions;
+
         var results =
             new List<AnswerPopularityResponse>(
                 acceptedAnswers.Count);
@@ -259,15 +281,15 @@ public class StatisticsQueryService
                 NormalPopularityPercent:
                     StatisticsRules.CalculatePercentage(
                         normalCount,
-                        normalCompletions),
+                        finalizedNormalSessions),
                 HardPopularityPercent:
                     StatisticsRules.CalculatePercentage(
                         hardCount,
-                        hardCompletions),
+                        finalizedHardSessions),
                 OverallPopularityPercent:
                     StatisticsRules.CalculatePercentage(
                         overallCount,
-                        normalCompletions)));
+                        totalFinalizedSessions)));
         }
 
         return results.AsReadOnly();

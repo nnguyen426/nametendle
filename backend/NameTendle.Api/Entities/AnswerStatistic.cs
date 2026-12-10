@@ -12,7 +12,7 @@ public class AnswerStatistic
 
     public long HardCount { get; set; }
 
-    public long OverallCount { get; set; }
+    public long OverallCount => NormalCount + HardCount;
 
     public DailyChallenge DailyChallenge { get; set; } = null!;
 

@@ -8,5 +8,7 @@ public class DailyOutcomeStatistic
 
     public long UnfinishedCount { get; set; }
 
+    public long FinalizedSessionCount { get; set; }
+
     public DailyChallenge DailyChallenge { get; set; } = null!;
 }

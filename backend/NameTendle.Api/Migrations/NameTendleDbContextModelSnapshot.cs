@@ -100,12 +100,6 @@ namespace NameTendle.Api.Migrations
                         .HasDefaultValue(0L)
                         .HasColumnName("normal_count");
 
-                    b.Property<long>("OverallCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasDefaultValue(0L)
-                        .HasColumnName("overall_count");
-
                     b.HasKey("DailyChallengeId", "AnswerId");
 
                     b.HasIndex("ChallengeId", "AnswerId");
@@ -114,9 +108,7 @@ namespace NameTendle.Api.Migrations
 
                     b.ToTable("answer_statistics", null, t =>
                         {
-                            t.HasCheckConstraint("ck_answer_statistics_nonnegative_counts", "normal_count >= 0\r\nAND hard_count >= 0\r\nAND overall_count >= 0");
-
-                            t.HasCheckConstraint("ck_answer_statistics_overall_count", "overall_count >= normal_count\r\nAND overall_count >= hard_count\r\nAND overall_count - normal_count <= hard_count");
+                            t.HasCheckConstraint("ck_answer_statistics_nonnegative_counts", "normal_count >= 0\r\nAND hard_count >= 0");
                         });
                 });
 
@@ -229,6 +221,12 @@ namespace NameTendle.Api.Migrations
                         .HasColumnType("smallint")
                         .HasColumnName("target_count");
 
+                    b.Property<long>("FinalizedSessionCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("finalized_session_count");
+
                     b.Property<long>("UnfinishedCount")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
@@ -239,6 +237,8 @@ namespace NameTendle.Api.Migrations
 
                     b.ToTable("daily_outcome_statistics", null, t =>
                         {
+                            t.HasCheckConstraint("ck_daily_outcomes_finalized_session_count", "finalized_session_count >= 0");
+
                             t.HasCheckConstraint("ck_daily_outcomes_target_count", "target_count IN (10, 20)");
 
                             t.HasCheckConstraint("ck_daily_outcomes_unfinished_count", "unfinished_count >= 0");
