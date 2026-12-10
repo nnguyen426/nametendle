@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using NameTendle.Api.Dtos.GameSessions;
 using NameTendle.Api.Dtos.Statistics;
 using NameTendle.Api.Models.GameSessions;
@@ -29,9 +30,11 @@ public class SessionsController : ControllerBase
     }
 
     [HttpPost]
+    [EnableRateLimiting(RateLimitPolicies.StartGame)]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<StartGameResponse>> StartGame(
         [FromBody] StartGameRequest request,
         [FromQuery] string? timeZone,
@@ -93,7 +96,8 @@ public class SessionsController : ControllerBase
             Prompt: session.Prompt,
             TargetCount: session.TargetCount,
             StartedAt: session.StartedAt,
-            ExpiresAt: session.ExpiresAt);
+            ExpiresAt: session.ExpiresAt,
+            ElapsedTimeMs: session.ElapsedTimeMs);
 
         return StatusCode(
             StatusCodes.Status201Created,
@@ -101,11 +105,12 @@ public class SessionsController : ControllerBase
     }
 
     [HttpPost("answers")]
-    [RequestSizeLimit(4096)]
+    [EnableRateLimiting(RateLimitPolicies.SubmitAnswer)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status410Gone)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<SubmitAnswerResponse>> SubmitAnswer(
         [FromBody] SubmitAnswerRequest request,
         CancellationToken cancellationToken)
@@ -124,9 +129,11 @@ public class SessionsController : ControllerBase
     }
 
     [HttpGet("current")]
+    [EnableRateLimiting(RateLimitPolicies.RecoverSession)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status410Gone)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<GameSessionResponse>> GetCurrentSession(
         CancellationToken cancellationToken)
     {
@@ -145,9 +152,11 @@ public class SessionsController : ControllerBase
     }
 
     [HttpPost("give-up")]
+    [EnableRateLimiting(RateLimitPolicies.GiveUp)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status410Gone)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<GameSessionResponse>> GiveUp(
         CancellationToken cancellationToken)
     {
@@ -164,10 +173,12 @@ public class SessionsController : ControllerBase
     }
 
     [HttpGet("statistics")]
+    [EnableRateLimiting(RateLimitPolicies.Statistics)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status410Gone)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<SessionStatisticsResponse>>
         GetStatistics(
             CancellationToken cancellationToken)

@@ -21,6 +21,7 @@ interface GameScreenProps {
   targetCount: TargetCount
   hideTimer: boolean
   startedAt: number
+  expiresAt: string
   initialProgress: SessionProgressResponse | null
   historySession: HistorySession
   nextChallengeAvailable: boolean
@@ -38,6 +39,7 @@ function GameScreen({
   targetCount,
   hideTimer,
   startedAt,
+  expiresAt,
   initialProgress,
   historySession,
   nextChallengeAvailable,
@@ -61,6 +63,7 @@ function GameScreen({
   sessionKey,
   challengeNumber: challenge.number,
   startedAt,
+  expiresAt,
   initialProgress,
   historySession
 })
@@ -210,7 +213,10 @@ function GameScreen({
   }
 
   function handleGiveUpAfterClose() {
-    if (giveUpVisibility !== 'closing') {
+    if (
+      giveUpVisibility !== 'closing' &&
+      !isUnavailable
+    ) {
       return
     }
 
@@ -340,7 +346,7 @@ function GameScreen({
             View results
           </button>
         </div>
-      ) : (
+      ) : !isUnavailable ? (
         <button
           type="button"
           className="give-up-button"
@@ -354,22 +360,27 @@ function GameScreen({
         >
           Give up
         </button>
-      )}
+      ) : null}
 
-      {nextChallengeAvailable &&
-        (isFinished || isUnavailable) && (
+      {(isUnavailable ||
+        (nextChallengeAvailable && isFinished)) && (
           <button
             type="button"
             className="button button--secondary button--full-width game-next-challenge-button"
             disabled={isBusy}
             onClick={onNextChallenge}
           >
-            Play today's challenge
+            {nextChallengeAvailable
+              ? "Play today's challenge"
+              : 'Return to home'}
           </button>
         )}
 
       <GiveUpConfirmation
-        isOpen={giveUpVisibility === 'open'}
+        isOpen={
+          giveUpVisibility === 'open' &&
+          !isUnavailable
+        }
         onCancel={handleCancelGiveUp}
         onConfirm={() => void handleConfirmGiveUp()}
         onAfterClose={handleGiveUpAfterClose}

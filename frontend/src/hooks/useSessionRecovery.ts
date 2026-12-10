@@ -4,6 +4,7 @@ import { ApiError } from '../api/ApiError'
 import { REQUEST_TIMEOUT_MS } from '../api/apiConfig'
 import { recordGameProgress } from '../storage/gameHistoryStorage'
 import type { GameSessionResponse } from '../types/api'
+import { estimateDisplayStartedAt } from '../utils/estimateDisplayStartedAt'
 
 type SessionRecoveryState =
   | { status: 'loading' }
@@ -37,10 +38,14 @@ export function useSessionRecovery() {
           AbortSignal.timeout(REQUEST_TIMEOUT_MS)
         ])
 
+        const requestStartedAt = performance.now()
+
         const session = await getCurrentSession(
           undefined,
           signal
         )
+
+        const responseReceivedAt = performance.now()
 
         if (controller.signal.aborted) {
           return
@@ -56,8 +61,11 @@ export function useSessionRecovery() {
         setState({
           status: 'ready',
           session,
-          displayStartedAt:
-            performance.now() - session.elapsedTimeMs
+          displayStartedAt: estimateDisplayStartedAt(
+            session.elapsedTimeMs,
+            requestStartedAt,
+            responseReceivedAt
+          )
         })
       } catch (error) {
         if (controller.signal.aborted) {

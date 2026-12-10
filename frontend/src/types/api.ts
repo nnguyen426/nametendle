@@ -31,6 +31,7 @@ export interface StartGameResponse {
   readonly targetCount: TargetCount
   readonly startedAt: string
   readonly expiresAt: string
+  readonly elapsedTimeMs: number
 }
 
 export interface SubmitAnswerRequest {

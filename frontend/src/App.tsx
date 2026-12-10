@@ -26,6 +26,7 @@ import {
 import GameHeader from './components/GameHeader/GameHeader'
 import HomeScreen from './components/HomeScreen/HomeScreen'
 import GameScreen from './components/GameScreen/GameScreen'
+import { estimateDisplayStartedAt } from './utils/estimateDisplayStartedAt'
 import './App.css'
 
 interface GameSession {
@@ -186,28 +187,55 @@ function App() {
         targetCount: selectedSettings.targetCount
       }
 
-      const createSession = () =>
-        startGame(
+      const createSession = async () => {
+        const requestStartedAt = performance.now()
+
+        const response = await startGame(
           request,
           AbortSignal.timeout(REQUEST_TIMEOUT_MS)
         )
 
-      const response = navigator.locks
-        ? await navigator.locks.request(
-            'nametendle:start-game',
-            createSession
+        const responseReceivedAt = performance.now()
+
+        return {
+          response,
+          displayStartedAt: estimateDisplayStartedAt(
+            response.elapsedTimeMs,
+            requestStartedAt,
+            responseReceivedAt
           )
-        : await createSession()
+        }
+      }
+
+      const { response, displayStartedAt } =
+        navigator.locks
+          ? await navigator.locks.request(
+              'nametendle:start-game',
+              createSession
+            )
+          : await createSession()
 
       void recordGameProgress(response)
 
       setStartedSession({
         settings: selectedSettings,
         response,
-        displayStartedAt: performance.now(),
+        displayStartedAt,
         initialProgress: null
       })
     } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.status === 429
+      ) {
+        setStartError(
+          'Too many attempts to start a game. ' +
+          'Please wait a moment and try again.'
+        )
+
+        return
+      }
+
       if (
         error instanceof ApiError &&
         error.status === 409
@@ -288,6 +316,7 @@ function App() {
           targetCount={session.response.targetCount}
           hideTimer={session.settings.hideTimer}
           startedAt={session.displayStartedAt}
+          expiresAt={session.response.expiresAt}
           initialProgress={session.initialProgress}
           historySession={session.response}
           nextChallengeAvailable={

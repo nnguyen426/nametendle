@@ -106,6 +106,11 @@ public class GameSessionService
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
+        var elapsedTimeMs = CalculateElapsedTimeMs(
+            session.StartedAt,
+            _timeProvider.GetUtcNow(),
+            null);
+
         return new StartedGame(
             SessionId: session.Id,
             ChallengeNumber: dailyChallenge.Number,
@@ -113,7 +118,8 @@ public class GameSessionService
             Prompt: dailyChallenge.Prompt,
             TargetCount: session.TargetCount,
             StartedAt: session.StartedAt,
-            ExpiresAt: session.ExpiresAt);
+            ExpiresAt: session.ExpiresAt,
+            ElapsedTimeMs: elapsedTimeMs);
     }
 
     public async Task<SessionOperationResult<SubmitAnswerResponse>> SubmitAnswerAsync(

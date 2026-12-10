@@ -76,6 +76,7 @@ function createStartResponse(
     targetCount,
     startedAt: '2026-12-09T12:00:00Z',
     expiresAt: '2026-12-10T12:00:00Z',
+    elapsedTimeMs: 0,
     ...overrides
   }
 }
@@ -952,7 +953,11 @@ describe('App daily challenge lifecycle', () => {
       new Date(2026, 11, 10, 0, 0, 5)
     )
 
-    const previousSession = createSessionResponse(3)
+    const previousSession = createSessionResponse(3, {
+      expiresAt: new Date(
+        2026, 11, 10, 12, 0, 0
+      ).toISOString()
+    })
 
     const endedSession = createSessionResponse(3, {
       sessionStatus: 'gave-up'
@@ -1057,5 +1062,105 @@ describe('App daily challenge lifecycle', () => {
 
     expect(routes.start)
       .not.toHaveBeenCalled()
+  })
+
+  it('disables an expired game and allows moving to the next challenge', async () => {
+    const expiresAt = new Date(
+      2026, 11, 10, 12, 0, 0
+    )
+
+    routes.start.mockImplementation(async () =>
+      json(createStartResponse(10, {
+        expiresAt: expiresAt.toISOString()
+      }))
+    )
+
+    routes.submit.mockImplementationOnce(async () =>
+      json(createSubmission(1))
+    )
+
+    const user = await startNormalGame()
+
+    submitInput('Answer 1')
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('progressbar')
+      ).toHaveAttribute('aria-valuenow', '1')
+    })
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Give up'
+      })
+    )
+
+    expect(
+      screen.getByRole('dialog', {
+        name: 'Give up?'
+      })
+    ).toBeInTheDocument()
+
+    // Simulate returning to the browser after expiration.
+    act(() => {
+      vi.setSystemTime(
+        new Date(expiresAt.getTime() + 1000)
+      )
+
+      window.dispatchEvent(new Event('focus'))
+    })
+
+    expect(
+      await screen.findByRole('alert')
+    ).toHaveTextContent(
+      'This game session has expired.'
+    )
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog')
+      ).not.toBeInTheDocument()
+    })
+
+    expect(answerInput()).toBeDisabled()
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Submit'
+      })
+    ).toBeDisabled()
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Give up'
+      })
+    ).not.toBeInTheDocument()
+
+    expect(
+      screen.getByRole('progressbar')
+    ).toHaveAttribute('aria-valuenow', '1')
+
+    expect(routes.giveUp)
+      .not.toHaveBeenCalled()
+
+    routes.today.mockImplementation(async () =>
+      json(TOMORROW)
+    )
+
+    await user.click(
+      screen.getByRole('button', {
+        name: "Play today's challenge"
+      })
+    )
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Start Game'
+      })
+    ).toBeEnabled()
+
+    expect(
+      screen.getByText('Daily #43')
+    ).toBeInTheDocument()
   })
 })

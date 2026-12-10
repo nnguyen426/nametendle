@@ -102,6 +102,7 @@ public class GameSessionServiceTests :
         Assert.Equal(1, started.ChallengeNumber);
         Assert.Equal("Test Challenge", started.Prompt);
         Assert.Equal(10, started.TargetCount);
+        Assert.Equal(0L, started.ElapsedTimeMs);
 
         Assert.Equal(
             new DateOnly(2026, 12, 9),

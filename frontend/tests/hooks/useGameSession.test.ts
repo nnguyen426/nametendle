@@ -60,6 +60,10 @@ beforeEach(() => {
 
   vi.spyOn(performance, 'now')
     .mockReturnValue(100_000)
+
+  vi.setSystemTime(
+    new Date('2026-12-09T12:00:00Z')
+  )
 })
 
 function renderSession(
@@ -80,6 +84,7 @@ function renderSession(
         sessionKey: SESSION_KEY,
         challengeNumber: 42,
         startedAt: STARTED_AT,
+        expiresAt: '2026-12-10T12:00:00Z',
         initialProgress,
         historySession
       })
@@ -523,7 +528,7 @@ describe('useGameSession error handling and recovery', () => {
 
       expect(result.current.errorMessage).toBe(
         'This game session is no longer available. ' +
-        'Refresh the page to return to the home screen.'
+        'Return to the home screen to continue.'
       )
 
       expect(getSessionMock)
@@ -841,7 +846,7 @@ describe('useGameSession error handling and recovery', () => {
 
     expect(result.current.errorMessage).toBe(
       'This game session is no longer available. ' +
-      'Refresh the page to return to the home screen.'
+      'Return to the home screen to continue.'
     )
 
     expect(recordProgressMock)
@@ -861,5 +866,158 @@ describe('useGameSession error handling and recovery', () => {
     expect(result.current.isBusy).toBe(false)
     expect(result.current.requiresRecovery).toBe(false)
     expect(result.current.errorMessage).toBeNull()
+  })
+})
+
+describe('useGameSession expiration', () => {
+  it('preserves a successful completion received after expiration', async () => {
+    const deferred =
+      createDeferredPromise<SubmitAnswerResponse>()
+
+    submitAnswerMock.mockReturnValue(
+      deferred.promise
+    )
+
+    const { result } = renderSession(
+      createSessionResponse(9)
+    )
+
+    let submission:
+      Promise<SubmitAnswerResponse | null>
+
+    act(() => {
+      submission =
+        result.current.submitAnswer('Answer 10')
+    })
+
+    expect(result.current.isBusy).toBe(true)
+
+    act(() => {
+      vi.setSystemTime(
+        new Date('2026-12-10T12:00:01Z')
+      )
+
+      window.dispatchEvent(new Event('focus'))
+    })
+
+    // The request is still pending.
+    expect(result.current.isUnavailable)
+      .toBe(false)
+
+    await act(async () => {
+      deferred.resolve(createSubmission(10))
+      await submission
+    })
+
+    expect(result.current.isFinished).toBe(true)
+    expect(result.current.isUnavailable).toBe(false)
+    expect(result.current.isBusy).toBe(false)
+
+    expect(result.current.gameResult?.status)
+      .toBe('completed')
+
+    expect(result.current.acceptedAnswers)
+      .toHaveLength(10)
+  })
+})
+
+describe('useGameSession timer synchronization', () => {
+  it('preserves a consistent timer estimate during a slow submission', async () => {
+    const deferred =
+      createDeferredPromise<SubmitAnswerResponse>()
+
+    submitAnswerMock.mockReturnValue(
+      deferred.promise
+    )
+
+    vi.mocked(performance.now)
+      .mockReturnValue(20_000)
+
+    const { result } = renderSession()
+
+    expect(result.current.displayStartedAt)
+      .toBe(10_000)
+
+    let submission!:
+      Promise<SubmitAnswerResponse | null>
+
+    act(() => {
+      submission =
+        result.current.submitAnswer('Piano')
+    })
+
+    expect(result.current.isBusy).toBe(true)
+
+    // Simulate a two-second network round trip.
+    vi.mocked(performance.now)
+      .mockReturnValue(22_000)
+
+    await act(async () => {
+      deferred.resolve(
+        createSubmission(1, 'correct', {
+          elapsedTimeMs: 11_000
+        })
+      )
+
+      await submission
+    })
+
+    expect(result.current.acceptedAnswers)
+      .toHaveLength(1)
+
+    expect(result.current.isBusy).toBe(false)
+
+    // The previous estimate is still consistent
+    // with the server's timing measurement.
+    expect(result.current.displayStartedAt)
+      .toBe(10_000)
+  })
+})
+
+describe('useGameSession rate limiting', () => {
+  it('handles a rate-limited submission without recovering the session', async () => {
+    submitAnswerMock.mockRejectedValueOnce(
+      new ApiError(429, 'Too many requests')
+    )
+
+    const { result } = renderSession()
+
+    await act(async () => {
+      expect(
+        await result.current.submitAnswer('Piano')
+      ).toBeNull()
+    })
+
+    expect(result.current.errorMessage).toBe(
+      'Too many requests. Please wait a moment and try again.'
+    )
+
+    expect(result.current.isBusy).toBe(false)
+    expect(result.current.isUnavailable).toBe(false)
+    expect(result.current.requiresRecovery).toBe(false)
+
+    expect(result.current.acceptedAnswers)
+      .toHaveLength(0)
+
+    expect(getSessionMock)
+      .not.toHaveBeenCalled()
+
+    expect(recordProgressMock)
+      .not.toHaveBeenCalled()
+
+    // The player can retry after the limit resets.
+    submitAnswerMock.mockResolvedValueOnce(
+      createSubmission(1)
+    )
+
+    await act(async () => {
+      await result.current.submitAnswer('Piano')
+    })
+
+    expect(result.current.acceptedAnswers)
+      .toHaveLength(1)
+
+    expect(result.current.errorMessage)
+      .toBeNull()
   })
 })

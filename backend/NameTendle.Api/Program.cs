@@ -2,18 +2,23 @@ using Microsoft.EntityFrameworkCore;
 using NameTendle.Api.Data;
 using NameTendle.Api.Services;
 using NameTendle.Api.BackgroundServices;
+using NameTendle.Api.Security;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Limit incoming request bodies.
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize =
+        RequestLimits.MaxRequestBodyBytes;
+});
 
 // Add services to the container.
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddMemoryCache();
-
-// Configure trusted origins for gameplay mutations.
-var allowedOrigins = builder.Configuration
-    .GetSection("Security:AllowedOrigins")
-    .Get<string[]>() ?? [];
+builder.Services.AddGameRateLimiting(
+    builder.Configuration);
 
 // Register application services.
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
@@ -27,19 +32,36 @@ builder.Services.AddScoped<StatisticsAggregationService>();
 builder.Services.AddScoped<StatisticsQueryService>();
 builder.Services.AddScoped<SessionCleanupService>();
 
-// Register background services.
-builder.Services.AddHostedService<SessionCleanupWorker>();
-
 // Configure database access.
-var connectionString =
-    builder.Configuration.GetConnectionString("NameTendle")
-    ?? throw new InvalidOperationException(
-        "Connection string 'NameTendle' was not configured.");
+builder.Services.AddDbContext<NameTendleDbContext>(
+    (services, options) =>
+    {
+        var configuration =
+            services.GetRequiredService<IConfiguration>();
 
-builder.Services.AddDbContext<NameTendleDbContext>(options =>
-    options.UseNpgsql(connectionString));
+        var connectionString =
+            configuration.GetConnectionString("NameTendle")
+            ?? throw new InvalidOperationException(
+                "Connection string 'NameTendle' was not configured.");
+
+        options.UseNpgsql(connectionString);
+    });
 
 var app = builder.Build();
+
+if (string.IsNullOrWhiteSpace(
+    app.Configuration.GetConnectionString("NameTendle")))
+{
+    throw new InvalidOperationException(
+        "Connection string 'NameTendle' was not configured.");
+}
+
+// Configure trusted origins for gameplay mutations.
+var allowedOrigins = app.Configuration
+    .GetSection("Security:AllowedOrigins")
+    .Get<string[]>() ?? [];
+
+app.UseSecurityHeaders();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -50,6 +72,27 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseRouting();
+
+app.UseRateLimiter();
+
+// Reject oversized request bodies before model binding.
+app.Use(async (context, next) =>
+{
+    if (
+        context.Request.ContentLength >
+        RequestLimits.MaxRequestBodyBytes)
+    {
+        await Results.Problem(
+            statusCode: StatusCodes.Status413PayloadTooLarge,
+            title: "Request body too large",
+            detail: "The request exceeds the permitted size."
+        ).ExecuteAsync(context);
+
+        return;
+    }
+
+    await next(context);
+});
 
 // Protect state-changing game session requests.
 app.Use(async (context, next) =>

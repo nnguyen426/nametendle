@@ -4,6 +4,7 @@ import type { GameResult } from '../types/game'
 import type { SessionProgressResponse } from '../types/api'
 import type { HistorySession } from '../types/history'
 import { recordGameProgress } from '../storage/gameHistoryStorage'
+import { estimateDisplayStartedAt } from '../utils/estimateDisplayStartedAt'
 import {
   submitAnswer as submitAnswerRequest,
   giveUp as giveUpRequest,
@@ -11,11 +12,16 @@ import {
 } from '../api/nameTendleApi'
 import { ApiError } from '../api/ApiError'
 import { REQUEST_TIMEOUT_MS } from '../api/apiConfig'
+import {
+  hasSessionExpired,
+  useSessionExpiration
+} from './useSessionExpiration'
 
 interface UseGameSessionOptions {
   sessionKey: string
   challengeNumber: number
   startedAt: number
+  expiresAt: string
   initialProgress: SessionProgressResponse | null
   historySession: HistorySession
 }
@@ -75,6 +81,7 @@ export function useGameSession({
   sessionKey,
   challengeNumber,
   startedAt,
+  expiresAt,
   initialProgress,
   historySession
 }: UseGameSessionOptions) {
@@ -99,7 +106,7 @@ export function useGameSession({
   const [requiresRecovery, setRequiresRecovery] =
     useState(false)
 
-  const [isUnavailable, setIsUnavailable] =
+  const [serverUnavailable, setServerUnavailable] =
     useState(false)
 
   const requestInProgressRef = useRef(false)
@@ -113,14 +120,25 @@ export function useGameSession({
   const isFinished = gameResult !== null
   const isBusy = pendingAction !== null
 
+  const hasExpired = useSessionExpiration(
+    expiresAt,
+    !isFinished && !serverUnavailable
+  )
+
+  const isLocallyExpired =
+    hasExpired && !isFinished && !isBusy
+
+  const isUnavailable =
+    serverUnavailable || isLocallyExpired
+
   function markUnavailable() {
-    setIsUnavailable(true)
+    setServerUnavailable(true)
     setRequiresRecovery(false)
     setRecoveryNotice(null)
 
     setErrorMessage(
       'This game session is no longer available. ' +
-      'Refresh the page to return to the home screen.'
+      'Return to the home screen to continue.'
     )
   }
 
@@ -137,8 +155,11 @@ export function useGameSession({
   }
 
   function applyProgress(
-    progress: SessionProgressResponse
+    progress: SessionProgressResponse,
+    requestStartedAt: number
   ) {
+    const responseReceivedAt = performance.now()
+
     if (progress.sessionStatus === 'expired') {
       markUnavailable()
     } else {
@@ -148,10 +169,15 @@ export function useGameSession({
       )
     }
 
-    setSession(
+    setSession(previous =>
       createSessionState(
         challengeNumber,
-        performance.now() - progress.elapsedTimeMs,
+        estimateDisplayStartedAt(
+          progress.elapsedTimeMs,
+          requestStartedAt,
+          responseReceivedAt,
+          previous.displayStartedAt
+        ),
         progress
       )
     )
@@ -161,12 +187,14 @@ export function useGameSession({
     setPendingAction('recover')
 
     try {
+      const requestStartedAt = performance.now()
+
       const response = await getCurrentSession(
         sessionKey,
         AbortSignal.timeout(REQUEST_TIMEOUT_MS)
       )
 
-      applyProgress(response)
+      applyProgress(response, requestStartedAt)
 
       setRequiresRecovery(false)
 
@@ -197,6 +225,7 @@ export function useGameSession({
     if (
       isFinished ||
       isUnavailable ||
+      hasSessionExpired(expiresAt) ||
       requiresRecovery ||
       requestInProgressRef.current
     ) {
@@ -210,11 +239,13 @@ export function useGameSession({
     setRecoveryNotice(null)
 
     try {
+      const requestStartedAt = performance.now()
+
       const response = await operation(
         AbortSignal.timeout(REQUEST_TIMEOUT_MS)
       )
 
-      applyProgress(response)
+      applyProgress(response, requestStartedAt)
 
       return response
     } catch (error) {
@@ -225,6 +256,22 @@ export function useGameSession({
       if (error instanceof ApiError && error.status === 400) {
         setErrorMessage(
           'The request was rejected. Please try again.'
+        )
+
+        return null
+      }
+
+      if (error instanceof ApiError && error.status === 400) {
+        setErrorMessage(
+          'The request was rejected. Please try again.'
+        )
+
+        return null
+      }
+
+      if (error instanceof ApiError && error.status === 429) {
+        setErrorMessage(
+          'Too many requests. Please wait a moment and try again.'
         )
 
         return null
@@ -243,6 +290,7 @@ export function useGameSession({
     if (
       isFinished ||
       isUnavailable ||
+      hasSessionExpired(expiresAt) ||
       !requiresRecovery ||
       requestInProgressRef.current
     ) {
@@ -292,9 +340,13 @@ export function useGameSession({
     isUnavailable,
     isBusy,
     pendingAction,
-    requiresRecovery,
-    errorMessage,
-    recoveryNotice,
+    requiresRecovery:
+      !isUnavailable && requiresRecovery,
+    errorMessage: isLocallyExpired && !serverUnavailable
+      ? 'This game session has expired.'
+      : errorMessage,
+    recoveryNotice:
+      isUnavailable ? null : recoveryNotice,
     submitAnswer,
     giveUp,
     recoverSession

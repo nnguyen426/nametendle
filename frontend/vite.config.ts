@@ -1,5 +1,9 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import {
+  securityHeaders,
+  productionSecurityHeaders
+} from './config/securityHeaders.ts'
 
 export default defineConfig({
   plugins: [react()],
@@ -7,6 +11,7 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    headers: securityHeaders,
 
     proxy: {
       '/api': {
@@ -15,6 +20,12 @@ export default defineConfig({
         secure: false
       }
     }
+  },
+
+  preview: {
+    port: 5173,
+    strictPort: true,
+    headers: productionSecurityHeaders
   },
 
   test: {

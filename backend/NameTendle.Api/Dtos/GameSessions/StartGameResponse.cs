@@ -7,5 +7,6 @@ public sealed record StartGameResponse(
     string Prompt,
     short TargetCount,
     DateTimeOffset StartedAt,
-    DateTimeOffset ExpiresAt
+    DateTimeOffset ExpiresAt,
+    long ElapsedTimeMs
 );

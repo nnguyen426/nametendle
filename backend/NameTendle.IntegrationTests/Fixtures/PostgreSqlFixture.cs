@@ -14,6 +14,9 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
             .WithPassword("test")
             .Build();
 
+    public string ConnectionString =>
+        _container.GetConnectionString();
+
     public async Task InitializeAsync()
     {
         await _container.StartAsync();
@@ -27,7 +30,7 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
     {
         var options =
             new DbContextOptionsBuilder<NameTendleDbContext>()
-                .UseNpgsql(_container.GetConnectionString())
+                .UseNpgsql(ConnectionString)
                 .Options;
 
         return new NameTendleDbContext(options);
