@@ -11,6 +11,7 @@ import type {
 } from './types/api'
 import { startGame } from './api/nameTendleApi'
 import { ApiError } from './api/ApiError'
+import { REQUEST_TIMEOUT_MS } from './api/apiConfig'
 import { useDailyChallenge } from './hooks/useDailyChallenge'
 import { useLocalDate } from './hooks/useLocalDate'
 import { useSessionRecovery } from './hooks/useSessionRecovery'
@@ -188,7 +189,7 @@ function App() {
       const createSession = () =>
         startGame(
           request,
-          AbortSignal.timeout(30_000)
+          AbortSignal.timeout(REQUEST_TIMEOUT_MS)
         )
 
       const response = navigator.locks

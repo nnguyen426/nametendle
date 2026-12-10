@@ -10,6 +10,7 @@ import {
   getCurrentSession
 } from '../api/nameTendleApi'
 import { ApiError } from '../api/ApiError'
+import { REQUEST_TIMEOUT_MS } from '../api/apiConfig'
 
 interface UseGameSessionOptions {
   sessionKey: string
@@ -32,8 +33,6 @@ type PendingAction =
   | null
 
 type MutationAction = 'submit' | 'give-up'
-
-const REQUEST_TIMEOUT_MS = 30_000
 
 function createSessionState(
   challengeNumber: number,

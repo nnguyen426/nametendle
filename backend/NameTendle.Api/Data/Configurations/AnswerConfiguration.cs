@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using NameTendle.Api.Entities;
+using NameTendle.Api.Models.Answers;
 
 namespace NameTendle.Api.Data.Configurations;
 
@@ -32,7 +33,7 @@ public class AnswerConfiguration
 
         builder.Property(answer => answer.DisplayName)
             .HasColumnName("display_name")
-            .HasMaxLength(200)
+            .HasMaxLength(AnswerRules.MaxAnswerLength)
             .IsRequired();
 
         builder.HasOne(answer => answer.Challenge)

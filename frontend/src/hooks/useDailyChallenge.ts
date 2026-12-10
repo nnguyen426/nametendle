@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getTodayChallenge } from '../api/nameTendleApi'
 import { ApiError } from '../api/ApiError'
+import { REQUEST_TIMEOUT_MS } from '../api/apiConfig'
 import type { ChallengeMetadataResponse } from '../types/api'
 
 type DailyChallengeState =
@@ -13,8 +14,6 @@ type DailyChallengeState =
       status: 'error'
       message: string
     }
-
-const REQUEST_TIMEOUT_MS = 30_000
 
 export function useDailyChallenge() {
   const [state, setState] = useState<DailyChallengeState>({

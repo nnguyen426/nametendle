@@ -24,14 +24,14 @@
   --color-on-primary: #ffffff;
   --color-focus-ring: #42743e40;
 
-    /* Feedback */
+  /* Feedback */
   --color-success: #42743e;
   --color-success-subtle: #e8f1e5;
   --color-on-success: #ffffff;
   --color-error: #b91c1c;
   --color-warning: #946200;
 
-    /* Progress */
+  /* Progress */
   --color-progress-track: #e3e8e4;
 
   /* Charts */

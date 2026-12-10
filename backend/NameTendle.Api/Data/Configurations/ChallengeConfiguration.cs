@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using NameTendle.Api.Entities;
+using NameTendle.Api.Models.Challenges;
 
 namespace NameTendle.Api.Data.Configurations;
 
@@ -23,7 +24,7 @@ public class ChallengeConfiguration
 
         builder.Property(challenge => challenge.ImportKey)
             .HasColumnName("import_key")
-            .HasMaxLength(100);
+            .HasMaxLength(ChallengeRules.MaxImportKeyLength);
 
         builder.HasIndex(challenge => challenge.ImportKey)
             .IsUnique()
@@ -31,7 +32,7 @@ public class ChallengeConfiguration
 
         builder.Property(challenge => challenge.Prompt)
             .HasColumnName("prompt")
-            .HasMaxLength(500)
+            .HasMaxLength(ChallengeRules.MaxPromptLength)
             .IsRequired();
     }
 }

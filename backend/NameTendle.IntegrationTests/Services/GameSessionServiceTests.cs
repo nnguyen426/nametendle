@@ -709,11 +709,13 @@ public class GameSessionServiceTests :
                 started.SessionId,
                 "alternate first"));
 
-        Assert.Single(results.Where(
-            result => result.Status == "correct"));
+        Assert.Single(
+            results,
+            result => result.Status == "correct");
 
-        Assert.Single(results.Where(
-            result => result.Status == "duplicate"));
+        Assert.Single(
+            results,
+            result => result.Status == "duplicate");
 
         await using var dbContext =
             _fixture.CreateDbContext();
@@ -775,15 +777,16 @@ public class GameSessionServiceTests :
                 "Answer 11"));
 
         var completed = Assert.Single(
-            results.Where(result =>
-                result.Status == "correct"));
+            results,
+            result => result.Status == "correct");
 
         Assert.Equal(
             "completed",
             completed.SessionStatus);
 
-        Assert.Single(results.Where(
-            result => result.Status == "closed"));
+        Assert.Single(
+            results,
+            result => result.Status == "closed");
 
         await using var dbContext =
             _fixture.CreateDbContext();

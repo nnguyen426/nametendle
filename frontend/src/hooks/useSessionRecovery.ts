@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getCurrentSession } from '../api/nameTendleApi'
 import { ApiError } from '../api/ApiError'
+import { REQUEST_TIMEOUT_MS } from '../api/apiConfig'
 import { recordGameProgress } from '../storage/gameHistoryStorage'
 import type { GameSessionResponse } from '../types/api'
 
@@ -16,8 +17,6 @@ type SessionRecoveryState =
       status: 'error'
       message: string
     }
-
-const REQUEST_TIMEOUT_MS = 30_000
 
 export function useSessionRecovery() {
   const [state, setState] =

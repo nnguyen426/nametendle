@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getStatistics } from '../api/nameTendleApi'
 import { ApiError } from '../api/ApiError'
+import { REQUEST_TIMEOUT_MS } from '../api/apiConfig'
 import type { SessionStatisticsResponse } from '../types/api'
 
 export type GameStatisticsState =
@@ -14,8 +15,6 @@ export type GameStatisticsState =
       message: string
       canRetry: boolean
     }
-
-const REQUEST_TIMEOUT_MS = 30_000
 
 export function useGameStatistics(
   sessionKey: string,

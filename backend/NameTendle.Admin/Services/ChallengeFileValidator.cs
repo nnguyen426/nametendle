@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
 using NameTendle.Admin.Models;
+using NameTendle.Api.Models.Answers;
+using NameTendle.Api.Models.Challenges;
 using NameTendle.Api.Utilities;
 
 namespace NameTendle.Admin.Services;
@@ -8,10 +10,6 @@ public static class ChallengeFileValidator
 {
     private const int SupportedSchemaVersion = 1;
     private const int MinimumAnswerCount = 20;
-
-    private const int MaxKeyLength = 100;
-    private const int MaxPromptLength = 500;
-    private const int MaxNameLength = 200;
 
     public static ChallengeValidationResult Validate(
         ChallengeFile file)
@@ -29,7 +27,7 @@ public static class ChallengeFileValidator
         var prompt = file.Prompt?.Trim() ?? string.Empty;
 
         if (
-            key.Length > MaxKeyLength ||
+            key.Length > ChallengeRules.MaxImportKeyLength ||
             !Regex.IsMatch(
                 key,
                 @"\A[a-z0-9]+(?:-[a-z0-9]+)*\z"))
@@ -37,17 +35,17 @@ public static class ChallengeFileValidator
             errors.Add(
                 "Challenge key must contain lowercase letters, " +
                 "numbers and single separating hyphens, " +
-                $"with a maximum length of {MaxKeyLength}.");
+                $"with a maximum length of {ChallengeRules.MaxImportKeyLength}.");
         }
 
         if (
             string.IsNullOrWhiteSpace(prompt) ||
-            prompt.Length > MaxPromptLength ||
+            prompt.Length > ChallengeRules.MaxPromptLength ||
             prompt.Any(char.IsControl))
         {
             errors.Add(
                 $"Prompt must contain between 1 and " +
-                $"{MaxPromptLength} characters " +
+                $"{ChallengeRules.MaxPromptLength} characters " +
                 "and no control characters.");
         }
 
@@ -194,12 +192,12 @@ public static class ChallengeFileValidator
     {
         if (
             string.IsNullOrWhiteSpace(value) ||
-            value.Length > MaxNameLength ||
+            value.Length > AnswerRules.MaxAnswerLength ||
             value.Any(char.IsControl))
         {
             errors.Add(
                 $"{location}: name must contain between " +
-                $"1 and {MaxNameLength} characters " +
+                $"1 and {AnswerRules.MaxAnswerLength} characters " +
                 "and no control characters.");
 
             return null;
@@ -221,7 +219,7 @@ public static class ChallengeFileValidator
 
         if (
             string.IsNullOrWhiteSpace(normalized) ||
-            normalized.Length > MaxNameLength)
+            normalized.Length > AnswerRules.MaxAnswerLength)
         {
             errors.Add(
                 $"{location}: normalized name is empty " +
