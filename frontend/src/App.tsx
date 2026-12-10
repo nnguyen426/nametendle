@@ -26,6 +26,7 @@ import {
 import GameHeader from './components/GameHeader/GameHeader'
 import HomeScreen from './components/HomeScreen/HomeScreen'
 import GameScreen from './components/GameScreen/GameScreen'
+import SiteFooter from './components/SiteFooter/SiteFooter'
 import { estimateDisplayStartedAt } from './utils/estimateDisplayStartedAt'
 import './App.css'
 
@@ -325,6 +326,8 @@ function App() {
           onNextChallenge={handleNextChallenge}
         />
       )}
+
+      <SiteFooter />
     </div>
   )
 }

@@ -1,0 +1,59 @@
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 28px;
+  padding: 12px 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.site-footer-link {
+  padding: 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.site-footer-link:hover {
+  color: var(--color-text);
+}
+
+.site-footer-link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Privacy dialog */
+
+.privacy-dialog {
+  width: min(480px, calc(100% - 32px));
+}
+
+.privacy-content {
+  margin-top: 20px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.privacy-content h3 {
+  margin: 18px 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.privacy-content p {
+  margin: 0 0 12px;
+  color: var(--color-text-muted);
+}
+
+.privacy-content .button {
+  margin-top: 12px;
+}
