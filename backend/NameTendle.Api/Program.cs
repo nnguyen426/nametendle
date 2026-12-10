@@ -17,6 +17,8 @@ builder.WebHost.ConfigureKestrel(options =>
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddMemoryCache();
+builder.Services.AddProblemDetails();
+builder.Services.AddHealthChecks();
 builder.Services.AddGameRateLimiting(
     builder.Configuration);
 
@@ -62,6 +64,14 @@ var allowedOrigins = app.Configuration
     .Get<string[]>() ?? [];
 
 app.UseSecurityHeaders();
+
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    StatusCodeSelector = exception =>
+        exception is BadHttpRequestException badRequest
+            ? badRequest.StatusCode
+            : StatusCodes.Status500InternalServerError
+});
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -125,5 +135,7 @@ app.Use(async (context, next) =>
 app.UseAuthorization();
 
 app.MapControllers();
+
+app.MapHealthChecks("/health");
 
 app.Run();

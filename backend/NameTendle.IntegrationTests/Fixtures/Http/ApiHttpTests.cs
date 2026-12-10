@@ -822,6 +822,24 @@ public class ApiHttpTests :
             await dbContext.SessionAnswers.CountAsync());
     }
 
+    [Fact]
+    public async Task Health_ApplicationRunning_ReturnsHealthy()
+    {
+        using var response = await _client.GetAsync(
+            "/health");
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            response.StatusCode);
+
+        var content = await response.Content
+            .ReadAsStringAsync();
+
+        Assert.Equal("Healthy", content);
+
+        AssertSecurityHeaders(response);
+    }
+
     // Test helpers
 
     private async Task<(
