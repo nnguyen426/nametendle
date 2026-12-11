@@ -477,7 +477,9 @@ describe('GameResults', () => {
       'NameTendle #42',
       '',
       '✅ 10/10 answers',
-      '⏱️ Normal: 00:30.00'
+      '⏱️ Normal: 00:30.00',
+      '',
+      'https://nametendle.onrender.com'
     ].join('\n'))
 
     await act(async () => {

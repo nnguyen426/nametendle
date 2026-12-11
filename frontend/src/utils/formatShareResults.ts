@@ -37,5 +37,10 @@ export function formatShareResults({
     )
   }
 
+  lines.push(
+    '',
+    'https://nametendle.onrender.com'
+  )
+
   return lines.join('\n')
 }

@@ -33,7 +33,9 @@ describe('formatShareResults', () => {
       'NameTendle #42',
       '',
       '✅ 10/10 answers',
-      '⏱️ Normal: 00:30.00'
+      '⏱️ Normal: 00:30.00',
+      '',
+      'https://nametendle.onrender.com'
     ].join('\n'))
   })
 
@@ -47,7 +49,9 @@ describe('formatShareResults', () => {
       'NameTendle #42',
       '',
       '❌ 4/10 answers',
-      '⏱️ Normal: Incomplete'
+      '⏱️ Normal: Incomplete',
+      '',
+      'https://nametendle.onrender.com'
     ].join('\n'))
   })
 
@@ -63,7 +67,9 @@ describe('formatShareResults', () => {
       '',
       '✅ 20/20 answers',
       '⏱️ Normal: 00:30.00',
-      '⏱️ Hard: 01:30.00'
+      '⏱️ Hard: 01:30.00',
+      '',
+      'https://nametendle.onrender.com'
     ].join('\n'))
   })
 
@@ -79,7 +85,9 @@ describe('formatShareResults', () => {
       '',
       '🟨 14/20 answers',
       '⏱️ Normal: 00:30.00',
-      '⏱️ Hard: Incomplete'
+      '⏱️ Hard: Incomplete',
+      '',
+      'https://nametendle.onrender.com'
     ].join('\n'))
   })
 
@@ -95,7 +103,9 @@ describe('formatShareResults', () => {
       '',
       '❌ 6/20 answers',
       '⏱️ Normal: Incomplete',
-      '⏱️ Hard: Incomplete'
+      '⏱️ Hard: Incomplete',
+      '',
+      'https://nametendle.onrender.com'
     ].join('\n'))
   })
 })
