@@ -1,0 +1,28 @@
+# Git and editor files
+.git
+.github
+**/.vs
+**/.vscode
+**/.idea
+
+# Frontend dependencies and build output
+**/node_modules
+**/dist
+**/coverage
+
+# Backend build output
+**/bin
+**/obj
+**/TestResults
+
+# Local configuration and secrets
+**/.env
+**/.env.*
+**/secrets.json
+**/appsettings.Development.json
+**/*.pfx
+**/*.pem
+**/*.key
+
+# Logs
+**/*.log

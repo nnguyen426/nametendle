@@ -79,7 +79,21 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.UseHttpsRedirection();
+// Render handles public HTTPS redirection.
+var behindRenderProxy = app.Configuration
+    .GetValue<bool>("Hosting:BehindRenderProxy");
+
+if (!behindRenderProxy)
+{
+    app.UseHttpsRedirection();
+}
+
+// Serve the compiled frontend in production.
+if (app.Environment.IsProduction())
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+}
 
 app.UseRouting();
 

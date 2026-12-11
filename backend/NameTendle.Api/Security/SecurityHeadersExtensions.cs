@@ -2,6 +2,18 @@ namespace NameTendle.Api.Security;
 
 public static class SecurityHeadersExtensions
 {
+    private const string ContentSecurityPolicy =
+        "default-src 'self'; " +
+        "script-src 'self'; " +
+        "style-src 'self'; " +
+        "img-src 'self' data:; " +
+        "font-src 'self'; " +
+        "connect-src 'self'; " +
+        "object-src 'none'; " +
+        "frame-ancestors 'none'; " +
+        "base-uri 'none'; " +
+        "form-action 'self'";
+
     public static IApplicationBuilder UseSecurityHeaders(
         this IApplicationBuilder app)
     {
@@ -20,6 +32,9 @@ public static class SecurityHeadersExtensions
 
                 context.Response.Headers["Permissions-Policy"] =
                     "camera=(), microphone=(), geolocation=()";
+
+                context.Response.Headers["Content-Security-Policy"] =
+                    ContentSecurityPolicy;
 
                 return Task.CompletedTask;
             });
