@@ -12,6 +12,9 @@ public static class RateLimitingExtensions
     {
         var settings = configuration.GetSection("RateLimiting");
 
+        var trustRenderClientIp = configuration
+            .GetValue<bool>("Security:TrustRenderClientIp");
+
         return services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode =
@@ -47,55 +50,56 @@ public static class RateLimitingExtensions
             AddPolicy(
                 options,
                 RateLimitPolicies.DailyChallenge,
-                settings.GetValue("DailyChallenge", 60));
+                settings.GetValue("DailyChallenge", 60),
+                trustRenderClientIp);
 
             AddPolicy(
                 options,
                 RateLimitPolicies.StartGame,
-                settings.GetValue("StartGame", 10));
+                settings.GetValue("StartGame", 10),
+                trustRenderClientIp);
 
             AddPolicy(
                 options,
                 RateLimitPolicies.SubmitAnswer,
-                settings.GetValue("SubmitAnswer", 180));
+                settings.GetValue("SubmitAnswer", 180),
+                trustRenderClientIp);
 
             AddPolicy(
                 options,
                 RateLimitPolicies.RecoverSession,
-                settings.GetValue("RecoverSession", 60));
+                settings.GetValue("RecoverSession", 60),
+                trustRenderClientIp);
 
             AddPolicy(
                 options,
                 RateLimitPolicies.GiveUp,
-                settings.GetValue("GiveUp", 20));
+                settings.GetValue("GiveUp", 20),
+                trustRenderClientIp);
 
             AddPolicy(
                 options,
                 RateLimitPolicies.Statistics,
-                settings.GetValue("Statistics", 30));
+                settings.GetValue("Statistics", 30),
+                trustRenderClientIp);
         });
     }
 
     private static void AddPolicy(
         RateLimiterOptions options,
         string policyName,
-        int permitLimit)
+        int permitLimit,
+        bool trustRenderClientIp)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
             permitLimit);
 
         options.AddPolicy(policyName, context =>
         {
-            var ipAddress =
-                context.Connection.RemoteIpAddress;
-
-            if (ipAddress?.IsIPv4MappedToIPv6 == true)
-            {
-                ipAddress = ipAddress.MapToIPv4();
-            }
-
             var partitionKey =
-                ipAddress?.ToString() ?? "unknown";
+                ClientIpResolver.GetPartitionKey(
+                    context,
+                    trustRenderClientIp);
 
             return RateLimitPartition.GetFixedWindowLimiter(
                 partitionKey,
