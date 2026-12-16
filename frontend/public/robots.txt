@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://nametendle.onrender.com/sitemap.xml
