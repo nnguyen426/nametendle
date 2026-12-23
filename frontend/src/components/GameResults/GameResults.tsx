@@ -4,6 +4,7 @@ import { formatElapsedTime } from '../../utils/formatElapsedTime'
 import { formatShareResults } from '../../utils/formatShareResults'
 import { copyToClipboard } from '../../utils/copyToClipboard'
 import type { GameStatisticsState } from '../../hooks/useGameStatistics'
+import { useGameStreaks } from '../../hooks/useGameStreaks'
 import Modal from '../Modal/Modal'
 import CompletionTimeChart from '../CompletionTimeChart/CompletionTimeChart'
 import DailyStatistics from '../DailyStatistics/DailyStatistics'
@@ -36,6 +37,9 @@ function GameResults({
   onClose,
   onAfterClose
 }: GameResultsProps) {
+
+  const streaks = useGameStreaks()
+
   const {
     status,
     targetCount,
@@ -167,6 +171,34 @@ function GameResults({
             <strong className="results-time-value">
               {formatElapsedTime(elapsedTimeMs)}
             </strong>
+          </section>
+
+          <section
+            className="results-streaks"
+            aria-label="Daily streaks"
+            aria-live="polite"
+          >
+            <div className="results-streak">
+              <strong className="results-streak-value">
+                <span aria-hidden="true">🔥</span>
+                {streaks?.currentStreak ?? '—'}
+              </strong>
+
+              <span className="results-stat-label">
+                Current streak
+              </span>
+            </div>
+
+            <div className="results-streak">
+              <strong className="results-streak-value">
+                <span aria-hidden="true">🏆</span>
+                {streaks?.highestStreak ?? '—'}
+              </strong>
+
+              <span className="results-stat-label">
+                Best streak
+              </span>
+            </div>
           </section>
 
           <section

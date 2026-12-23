@@ -3,7 +3,8 @@ import {
   act,
   fireEvent,
   render,
-  screen
+  screen,
+  within
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
@@ -13,6 +14,14 @@ import {
   it,
   vi
 } from 'vitest'
+import {
+  recordGameProgress,
+  refreshGameHistory
+} from '../../src/storage/gameHistoryStorage'
+
+import {
+  createSessionResponse
+} from '../fixtures/sessionFixtures'
 import GameResults from '../../src/components/GameResults/GameResults'
 import type Modal from '../../src/components/Modal/Modal'
 import { copyToClipboard } from '../../src/utils/copyToClipboard'
@@ -544,5 +553,32 @@ describe('GameResults', () => {
     ).toBeInTheDocument()
 
     expect(copyMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('updates the displayed streaks when game history changes', async () => {
+    renderResults()
+
+    const streaks = within(
+      screen.getByRole('region', {
+        name: 'Daily streaks'
+      })
+    )
+
+    expect(streaks.getAllByText('0')).toHaveLength(2)
+
+    await act(async () => {
+      const session = createSessionResponse(10)
+
+      await recordGameProgress(session, session)
+    })
+
+    expect(streaks.getAllByText('1')).toHaveLength(2)
+
+    await act(async () => {
+      await refreshGameHistory('2026-12-11')
+    })
+
+    expect(streaks.getByText('0')).toBeInTheDocument()
+    expect(streaks.getByText('1')).toBeInTheDocument()
   })
 })

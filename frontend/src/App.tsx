@@ -107,12 +107,8 @@ function App() {
   }, [settings.darkMode])
 
   useEffect(() => {
-    if (challengeState.status === 'ready') {
-      void refreshGameHistory(
-        challengeState.challenge.scheduledDate
-      )
-    }
-  }, [challengeState])
+    void refreshGameHistory(localDate)
+  }, [localDate])
 
   const hasSession = session !== null
 

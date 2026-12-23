@@ -261,9 +261,9 @@ export function useGameSession({
         return null
       }
 
-      if (error instanceof ApiError && error.status === 400) {
+      if (error instanceof ApiError && error.status === 429) {
         setErrorMessage(
-          'The request was rejected. Please try again.'
+          'Too many requests. Please wait a moment and try again.'
         )
 
         return null
