@@ -16,5 +16,7 @@ public sealed record GameSessionResponse(
     DateTimeOffset? FinishedAt
 )
 {
+    public ServerTimingResponse? Timing { get; init; }
+
     public int CorrectCount => AcceptedAnswers.Count;
 }

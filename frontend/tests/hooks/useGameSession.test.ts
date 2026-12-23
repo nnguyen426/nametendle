@@ -682,6 +682,47 @@ describe('useGameSession gameplay operations', () => {
     expect(submitAnswerMock)
       .toHaveBeenCalledTimes(MAX_CONCURRENT_SUBMISSIONS)
   })
+
+  it('prevents gameplay until the scheduled starting time', async () => {
+    vi.mocked(performance.now)
+      .mockReturnValue(STARTED_AT - 1000)
+
+    const { result } = renderSession()
+
+    act(() => {
+      expect(
+        result.current.submitAnswer('Piano')
+      ).toBeNull()
+    })
+
+    await act(async () => {
+      expect(
+        await result.current.giveUp()
+      ).toBeNull()
+    })
+
+    expect(submitAnswerMock).not.toHaveBeenCalled()
+    expect(giveUpMock).not.toHaveBeenCalled()
+
+    // The scheduled starting time has been reached.
+    vi.mocked(performance.now)
+      .mockReturnValue(STARTED_AT)
+
+    submitAnswerMock.mockResolvedValue(
+      createSubmission(1)
+    )
+
+    await act(async () => {
+      await requireSubmission(
+        result.current.submitAnswer('Piano')
+      )
+    })
+
+    expect(submitAnswerMock).toHaveBeenCalledOnce()
+
+    expect(result.current.acceptedAnswers)
+      .toHaveLength(1)
+  })
 })
 
 describe('useGameSession error handling and recovery', () => {

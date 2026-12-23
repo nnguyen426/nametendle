@@ -151,6 +151,56 @@ public class GameSessionServiceTests :
     }
 
     [Fact]
+    public async Task StartGameAsync_ScheduledStart_RejectsPrematureGameplay()
+    {
+        var createdAt = _clock.GetUtcNow();
+
+        var started = await StartAsync(
+            waitForStart: false);
+
+        Assert.Equal(
+            createdAt.AddSeconds(3),
+            started.StartedAt);
+
+        Assert.Equal(0L, started.ElapsedTimeMs);
+
+        var prematureSubmission = await WithServiceAsync(
+            service => service.SubmitAnswerAsync(
+                started.SessionId,
+                "Answer 01",
+                CancellationToken.None));
+
+        Assert.Equal(
+            SessionOperationOutcome.SessionNotStarted,
+            prematureSubmission.Outcome);
+
+        var prematureGiveUp = await WithServiceAsync(
+            service => service.GiveUpAsync(
+                started.SessionId,
+                CancellationToken.None));
+
+        Assert.Equal(
+            SessionOperationOutcome.SessionNotStarted,
+            prematureGiveUp.Outcome);
+
+        _clock.SetUtcNow(started.StartedAt);
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+
+        var submission = await SubmitAsync(
+            started.SessionId,
+            "Answer 01");
+
+        Assert.Equal("correct", submission.Status);
+        Assert.Equal(1, submission.CorrectCount);
+        Assert.Equal(2_000L, submission.ElapsedTimeMs);
+
+        Assert.Equal(
+            2_000L,
+            submission.AcceptedAnswers.Single().AcceptedElapsedTimeMs);
+    }
+
+    [Fact]
     public async Task SubmitAnswerAsync_ValidInvalidAndDuplicateInputs_UpdatesProgressCorrectly()
     {
         var started = await StartAsync();
@@ -202,6 +252,109 @@ public class GameSessionServiceTests :
 
         Assert.Empty(
             await dbContext.AnswerStatistics.ToListAsync());
+    }
+
+    [Fact]
+    public async Task SubmitAnswerAsync_RecordsIndividualAnswerTimings()
+    {
+        var started = await StartAsync();
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+
+        await SubmitAsync(
+            started.SessionId,
+            "Answer 01");
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        await SubmitAsync(
+            started.SessionId,
+            "Invalid answer");
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        await SubmitAsync(
+            started.SessionId,
+            "Answer 01");
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+
+        var response = await SubmitAsync(
+            started.SessionId,
+            "Answer 02");
+
+        Assert.Equal(2, response.CorrectCount);
+
+        Assert.Equal(
+            new long?[] { 2_000, 6_000 },
+            response.AcceptedAnswers
+                .Select(answer => answer.AcceptedElapsedTimeMs)
+                .ToArray());
+
+        var recovered = await WithServiceAsync(
+            service => service.GetSessionAsync(
+                started.SessionId,
+                CancellationToken.None));
+
+        Assert.NotNull(recovered.Response);
+
+        Assert.Equal(
+            response.AcceptedAnswers,
+            recovered.Response.AcceptedAnswers);
+    }
+
+    [Fact]
+    public async Task SubmitAnswerAsync_DatabaseLockDelay_DoesNotInflateCompletionTime()
+    {
+        var started = await StartAsync();
+
+        await SubmitRangeAsync(
+            started.SessionId,
+            1,
+            9);
+
+        await using var lockingContext =
+            _fixture.CreateDbContext();
+
+        await using var transaction =
+            await lockingContext.Database.BeginTransactionAsync();
+
+        // Acquire the session's row lock before submitting
+        // the final answer.
+        var lockedSessions = await lockingContext.GameSessions
+            .FromSql($"""
+                SELECT *
+                FROM game_sessions
+                WHERE id = {started.SessionId}
+                FOR UPDATE
+                """)
+            .ToListAsync();
+
+        Assert.Single(lockedSessions);
+
+        _clock.Advance(TimeSpan.FromSeconds(3));
+
+        var pendingSubmission = SubmitAsync(
+            started.SessionId,
+            "Answer 10");
+
+        // Simulate five additional seconds spent waiting
+        // for the database lock to be released.
+        _clock.Advance(TimeSpan.FromSeconds(5));
+
+        await transaction.CommitAsync();
+
+        var completed = await pendingSubmission;
+
+        Assert.Equal("completed", completed.SessionStatus);
+        Assert.Equal(10, completed.CorrectCount);
+
+        Assert.Equal(30_000L, completed.NormalCompletionTimeMs);
+        Assert.Equal(30_000L, completed.ElapsedTimeMs);
+
+        Assert.Equal(
+            30_000L,
+            completed.AcceptedAnswers.Last().AcceptedElapsedTimeMs);
     }
 
     [Fact]
@@ -1272,7 +1425,8 @@ public class GameSessionServiceTests :
 
     private async Task<StartedGame> StartAsync(
         int targetCount = 10,
-        int challengeNumber = 1)
+        int challengeNumber = 1,
+        bool waitForStart = true)
     {
         var result = await WithServiceAsync(
             service => service.StartGameAsync(
@@ -1282,6 +1436,11 @@ public class GameSessionServiceTests :
                 CancellationToken.None));
 
         Assert.NotNull(result);
+
+        if (waitForStart)
+        {
+            _clock.SetUtcNow(result.StartedAt);
+        }
 
         return result;
     }

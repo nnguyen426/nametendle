@@ -5,6 +5,7 @@ import type { SessionProgressResponse } from '../../types/api'
 import type { HistorySession } from '../../types/history'
 import { useGameSession } from '../../hooks/useGameSession'
 import { useGameStatistics } from '../../hooks/useGameStatistics'
+import { useStartCountdown } from '../../hooks/useStartCountdown'
 import AnswerInput from '../AnswerInput/AnswerInput'
 import AnswerFeedback from '../AnswerFeedback/AnswerFeedback'
 import type { AnswerFeedbackData } from '../AnswerFeedback/AnswerFeedback'
@@ -69,6 +70,13 @@ function GameScreen({
     historySession
   })
 
+  const countdown = useStartCountdown(startedAt)
+
+  const isStarting =
+    countdown > 0 &&
+    !isFinished &&
+    !isUnavailable
+
   const {
     state: statisticsState,
     retry: retryStatistics
@@ -93,6 +101,16 @@ function GameScreen({
 
   const inputRef = useRef<HTMLInputElement>(null)
   const resultsButtonRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!isStarting && !isFinished && !isUnavailable) {
+      inputRef.current?.focus()
+    }
+  }, [
+    isStarting,
+    isFinished,
+    isUnavailable
+  ])
 
   useEffect(() => {
     if (
@@ -132,6 +150,7 @@ function GameScreen({
 
   async function handleSubmit() {
     if (
+      isStarting ||
       isFinished ||
       isUnavailable ||
       isQueueFull ||
@@ -179,6 +198,7 @@ function GameScreen({
 
   function handleGiveUp() {
     if (
+      isStarting ||
       isFinished ||
       isUnavailable ||
       isBusy ||
@@ -201,6 +221,7 @@ function GameScreen({
 
   async function handleConfirmGiveUp() {
     if (
+      isStarting ||
       isFinished ||
       isUnavailable ||
       isBusy ||
@@ -239,19 +260,30 @@ function GameScreen({
     <main className="game-screen">
       <section className="game-prompt">
         <p className="prompt-label">Name {targetCount}</p>
-        <h2>{challenge.prompt}</h2>
+        <h2>{isStarting ? 'Get ready!' : challenge.prompt}</h2>
       </section>
 
-      {!hideTimer && !isUnavailable && (
+      {isStarting ? (
+        <div
+          className="game-timer"
+          role="status"
+          aria-label="Starting countdown"
+        >
+          {countdown}
+        </div>
+      ) : !hideTimer && !isUnavailable ? (
         <GameTimer
           displayStartedAt={displayStartedAt}
-          finishedElapsedTimeMs={gameResult?.elapsedTimeMs ?? null}
+          finishedElapsedTimeMs={
+            gameResult?.elapsedTimeMs ?? null
+          }
         />
-      )}
+      ) : null}
 
       <AnswerInput
         value={answer}
         disabled={
+          isStarting ||
           isFinished ||
           isUnavailable ||
           requiresRecovery ||
@@ -368,6 +400,7 @@ function GameScreen({
           type="button"
           className="give-up-button"
           disabled={
+            isStarting ||
             isBusy ||
             isUnavailable ||
             requiresRecovery ||

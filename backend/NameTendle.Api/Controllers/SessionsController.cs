@@ -21,14 +21,18 @@ public class SessionsController : ControllerBase
     private readonly StatisticsQueryService
         _statisticsQueryService;
 
+    private readonly TimeProvider _timeProvider;
+
     public SessionsController(
         GameSessionService gameSessionService,
-        StatisticsQueryService statisticsQueryService)
+        StatisticsQueryService statisticsQueryService,
+        TimeProvider timeProvider)
     {
         _gameSessionService = gameSessionService;
         _statisticsQueryService = statisticsQueryService;
+        _timeProvider = timeProvider;
     }
-
+    
     [HttpPost]
     [EnableRateLimiting(RateLimitPolicies.StartGame)]
     [ProducesResponseType(StatusCodes.Status201Created)]
@@ -40,6 +44,8 @@ public class SessionsController : ControllerBase
         [FromQuery] string? timeZone,
         CancellationToken cancellationToken)
     {
+        var requestReceivedAt = _timeProvider.GetUtcNow();
+
         var resolvedTimeZone =
             ChallengeCalendar.ResolveTimeZone(timeZone);
 
@@ -97,7 +103,12 @@ public class SessionsController : ControllerBase
             TargetCount: session.TargetCount,
             StartedAt: session.StartedAt,
             ExpiresAt: session.ExpiresAt,
-            ElapsedTimeMs: session.ElapsedTimeMs);
+            ElapsedTimeMs: session.ElapsedTimeMs)
+            {
+                Timing = new ServerTimingResponse(
+                    requestReceivedAt,
+                    _timeProvider.GetUtcNow())
+            };
 
         return StatusCode(
             StatusCodes.Status201Created,
@@ -109,6 +120,7 @@ public class SessionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status410Gone)]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<SubmitAnswerResponse>> SubmitAnswer(
@@ -137,6 +149,8 @@ public class SessionsController : ControllerBase
     public async Task<ActionResult<GameSessionResponse>> GetCurrentSession(
         CancellationToken cancellationToken)
     {
+        var requestReceivedAt = _timeProvider.GetUtcNow();
+
         if (!TryGetSessionId(
             out var sessionId,
             allowMissingKey: true))
@@ -148,6 +162,19 @@ public class SessionsController : ControllerBase
             sessionId,
             cancellationToken);
 
+        if (result.Response is not null)
+        {
+            result = result with
+            {
+                Response = result.Response with
+                {
+                    Timing = new ServerTimingResponse(
+                        requestReceivedAt,
+                        _timeProvider.GetUtcNow())
+                }
+            };
+        }
+
         return MapSessionResult(result);
     }
 
@@ -155,6 +182,7 @@ public class SessionsController : ControllerBase
     [EnableRateLimiting(RateLimitPolicies.GiveUp)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status410Gone)]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<GameSessionResponse>> GiveUp(
@@ -221,6 +249,12 @@ public class SessionsController : ControllerBase
                     detail:
                         "Statistics are available after completing " +
                         "or giving up the game.");
+
+            case SessionOperationOutcome.SessionNotStarted:
+                return Problem(
+                    statusCode: StatusCodes.Status409Conflict,
+                    title: "Game session has not started",
+                    detail: "Wait for the starting countdown to finish.");
 
             default:
                 throw new InvalidOperationException(

@@ -23,6 +23,11 @@ export interface StartGameRequest {
   readonly targetCount: TargetCount
 }
 
+export interface ServerTimingResponse {
+  readonly requestReceivedAt: string
+  readonly responseCreatedAt: string
+}
+
 export interface StartGameResponse {
   readonly sessionKey: string
   readonly challengeNumber: number
@@ -32,6 +37,7 @@ export interface StartGameResponse {
   readonly startedAt: string
   readonly expiresAt: string
   readonly elapsedTimeMs: number
+  readonly timing?: ServerTimingResponse | null
 }
 
 export interface SubmitAnswerRequest {
@@ -62,6 +68,7 @@ export interface GameSessionResponse
   readonly prompt: string
   readonly startedAt: string
   readonly expiresAt: string
+  readonly timing?: ServerTimingResponse | null
 }
 
 export interface CompletionHistogramResponse {

@@ -209,6 +209,7 @@ export function useGameSession({
     const runtime = runtimeRef.current
 
     return (
+      performance.now() >= startedAt &&
       !runtime.disposed &&
       !runtime.unavailable &&
       !isFinalized(runtime.progress) &&
@@ -329,6 +330,15 @@ export function useGameSession({
     answer?: string
   ): boolean {
     if (handleUnavailableError(error)) {
+      return true
+    }
+
+    if (error instanceof ApiError && error.status === 409) {
+      setErrorMessage(
+        'Wait for the starting countdown to finish.' +
+        (answer ? ` Unsubmitted answer: "${answer}".` : '')
+      )
+
       return true
     }
 

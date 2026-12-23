@@ -323,6 +323,10 @@ namespace NameTendle.Api.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("answer_id");
 
+                    b.Property<long?>("AcceptedElapsedTimeMs")
+                        .HasColumnType("bigint")
+                        .HasColumnName("accepted_elapsed_time_ms");
+
                     b.Property<int>("ChallengeId")
                         .HasColumnType("integer")
                         .HasColumnName("challenge_id");
@@ -342,6 +346,8 @@ namespace NameTendle.Api.Migrations
 
                     b.ToTable("session_answers", null, t =>
                         {
+                            t.HasCheckConstraint("ck_session_answers_elapsed_time", "accepted_elapsed_time_ms >= 0");
+
                             t.HasCheckConstraint("ck_session_answers_position", "position BETWEEN 1 AND 20");
                         });
                 });

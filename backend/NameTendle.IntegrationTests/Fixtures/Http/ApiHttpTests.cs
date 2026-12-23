@@ -594,7 +594,7 @@ public class ApiHttpTests :
             cookie.Expires);
 
         Assert.Equal<DateTimeOffset?>(
-            _clock.GetUtcNow().AddHours(24),
+            session.StartedAt.AddHours(24),
             cookie.Expires);
 
         Assert.True(
@@ -845,7 +845,8 @@ public class ApiHttpTests :
     private async Task<(
         StartGameResponse Session,
         string Cookie)> StartSessionAsync(
-            int targetCount = 10)
+            int targetCount = 10,
+            bool waitForStart = true)
     {
         using var response = await _client.PostAsJsonAsync(
             "/api/sessions?timeZone=UTC",
@@ -872,6 +873,11 @@ public class ApiHttpTests :
         Assert.StartsWith(
             $"{GameSessionCredential.CookieName}=",
             cookie);
+
+        if (waitForStart)
+        {
+            _clock.SetUtcNow(session.StartedAt);
+        }
 
         return (session, cookie);
     }

@@ -7,8 +7,8 @@ import type {
   GameSessionResponse,
   SessionStatisticsResponse
 } from '../types/api'
-
 import { requestJson } from './httpClient'
+import { ApiError } from './ApiError'
 
 function withTimeZone(path: string): string {
   const timeZone =
@@ -29,6 +29,26 @@ export function getTodayChallenge(
     withTimeZone('/api/challenges/today'),
     { signal }
   )
+}
+
+export async function waitForServerReady(
+  signal?: AbortSignal
+): Promise<void> {
+  const response = await fetch('/health', {
+    signal,
+    cache: 'no-store',
+    credentials: 'same-origin',
+    redirect: 'error'
+  })
+
+  if (!response.ok) {
+    throw new ApiError(
+      response.status,
+      'The server is not ready.'
+    )
+  }
+
+  await response.text()
 }
 
 export function startGame(

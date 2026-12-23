@@ -14,6 +14,10 @@ public class SessionAnswerConfiguration
             table.HasCheckConstraint(
                 "ck_session_answers_position",
                 "position BETWEEN 1 AND 20");
+
+            table.HasCheckConstraint(
+                "ck_session_answers_elapsed_time",
+                "accepted_elapsed_time_ms >= 0");
         });
 
         builder.HasKey(sessionAnswer => new
@@ -33,6 +37,9 @@ public class SessionAnswerConfiguration
 
         builder.Property(sessionAnswer => sessionAnswer.Position)
             .HasColumnName("position");
+
+        builder.Property(sessionAnswer => sessionAnswer.AcceptedElapsedTimeMs)
+            .HasColumnName("accepted_elapsed_time_ms");
 
         builder.HasIndex(sessionAnswer => new
         {

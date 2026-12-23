@@ -219,6 +219,9 @@ beforeEach(() => {
       case 'GET /api/sessions/statistics':
         return routes.statistics()
 
+      case 'GET /health':
+        return new Response('Healthy')
+
       default:
         throw new Error(
           `Unexpected request: ${method} ${url.pathname}`
@@ -690,6 +693,105 @@ describe('App gameplay', () => {
 
     expect(readHistory().currentStreak)
       .toBe(0)
+  })
+
+  it('hides the prompt and disables gameplay until the countdown finishes', async () => {
+    vi.spyOn(performance, 'now')
+      .mockReturnValue(100_000)
+
+    routes.start.mockImplementation(async () =>
+      json(createStartResponse(10, {
+        startedAt: '2026-12-09T12:00:03Z',
+        timing: {
+          requestReceivedAt: '2026-12-09T12:00:00Z',
+          responseCreatedAt: '2026-12-09T12:00:00Z'
+        }
+      }))
+    )
+
+    render(<App />)
+
+    const startButton = await screen.findByRole(
+      'button',
+      { name: 'Start Game' }
+    )
+
+    await waitFor(() => {
+      expect(startButton).toBeEnabled()
+    })
+
+    fireEvent.click(startButton)
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Get ready!'
+      })
+    ).toBeInTheDocument()
+
+    const countdown = screen.getByRole('status', {
+      name: 'Starting countdown'
+    })
+
+    expect(countdown).toHaveTextContent('3')
+
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Musical Instruments'
+      })
+    ).not.toBeInTheDocument()
+
+    expect(answerInput()).toBeDisabled()
+
+    expect(
+      screen.getByRole('button', { name: 'Submit' })
+    ).toBeDisabled()
+
+    expect(
+      screen.getByRole('button', { name: 'Give up' })
+    ).toBeDisabled()
+
+    // Verify that the health check precedes session creation.
+    const requestPaths = fetchMock.mock.calls.map(
+      ([input]) => getRequestUrl(input).pathname
+    )
+
+    expect(requestPaths).toContain('/health')
+
+    expect(requestPaths.indexOf('/health'))
+      .toBeLessThan(requestPaths.indexOf('/api/sessions'))
+
+    vi.mocked(performance.now)
+      .mockReturnValue(101_100)
+
+    await waitFor(() => {
+      expect(countdown).toHaveTextContent('2')
+    })
+
+    vi.mocked(performance.now)
+      .mockReturnValue(102_100)
+
+    await waitFor(() => {
+      expect(countdown).toHaveTextContent('1')
+    })
+
+    // Reach the scheduled starting time.
+    vi.mocked(performance.now)
+      .mockReturnValue(103_000)
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Musical Instruments'
+      })
+    ).toBeInTheDocument()
+
+    expect(
+      screen.queryByRole('status', {
+        name: 'Starting countdown'
+      })
+    ).not.toBeInTheDocument()
+
+    expect(answerInput()).toBeEnabled()
+    expect(answerInput()).toHaveFocus()
   })
 })
 

@@ -9,4 +9,7 @@ public sealed record StartGameResponse(
     DateTimeOffset StartedAt,
     DateTimeOffset ExpiresAt,
     long ElapsedTimeMs
-);
+)
+{
+    public ServerTimingResponse? Timing { get; init; }
+}

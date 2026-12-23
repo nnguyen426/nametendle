@@ -4,7 +4,9 @@ import { ApiError } from '../api/ApiError'
 import { REQUEST_TIMEOUT_MS } from '../api/apiConfig'
 import { recordGameProgress } from '../storage/gameHistoryStorage'
 import type { GameSessionResponse } from '../types/api'
-import { estimateDisplayStartedAt } from '../utils/estimateDisplayStartedAt'
+import {
+  estimateScheduledDisplayStartedAt
+} from '../utils/estimateScheduledDisplayStartedAt'
 
 type SessionRecoveryState =
   | { status: 'loading' }
@@ -61,8 +63,8 @@ export function useSessionRecovery() {
         setState({
           status: 'ready',
           session,
-          displayStartedAt: estimateDisplayStartedAt(
-            session.elapsedTimeMs,
+          displayStartedAt: estimateScheduledDisplayStartedAt(
+            session,
             requestStartedAt,
             responseReceivedAt
           )

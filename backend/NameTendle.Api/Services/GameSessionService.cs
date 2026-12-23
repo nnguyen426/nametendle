@@ -16,6 +16,9 @@ public class GameSessionService
     private static readonly TimeSpan SessionLifetime =
         TimeSpan.FromHours(24);
 
+    private static readonly TimeSpan StartCountdown =
+        TimeSpan.FromSeconds(3);
+
     private readonly NameTendleDbContext _dbContext;
     private readonly TimeProvider _timeProvider;
     private readonly AnswerCatalogService _answerCatalogService;
@@ -83,13 +86,20 @@ public class GameSessionService
             return null;
         }
 
-        var startedAt = _timeProvider.GetUtcNow();
+        // Warm the answer catalog before scheduling the start.
+        await _answerCatalogService.GetAnswersAsync(
+            dailyChallenge.ChallengeId,
+            cancellationToken);
 
-        // The daily challenge may have changed during the query.
-        if (ChallengeCalendar.GetDate(startedAt, timeZone) != today)
+        var readyAt = _timeProvider.GetUtcNow();
+
+        // The daily challenge may have changed during preparation.
+        if (ChallengeCalendar.GetDate(readyAt, timeZone) != today)
         {
             return null;
         }
+
+        var startedAt = readyAt.Add(StartCountdown);
 
         var session = new GameSession
         {
@@ -127,6 +137,8 @@ public class GameSessionService
         string input,
         CancellationToken cancellationToken)
     {
+        var receivedAt = _timeProvider.GetUtcNow();
+
         await using var transaction =
             await _dbContext.Database.BeginTransactionAsync(
                 IsolationLevel.ReadCommitted,
@@ -151,13 +163,20 @@ public class GameSessionService
                 SessionOperationOutcome.SessionExpired);
         }
 
+        if (receivedAt < session.StartedAt)
+        {
+            return new SessionOperationResult<SubmitAnswerResponse>(
+                SessionOperationOutcome.SessionNotStarted);
+        }
+
         var acceptedAnswers = await _dbContext.SessionAnswers
             .Where(answer => answer.SessionId == sessionId)
             .OrderBy(answer => answer.Position)
             .Select(answer => new AcceptedAnswerResponse(
                 answer.AnswerId,
                 answer.Answer.DisplayName,
-                answer.Position))
+                answer.Position,
+                answer.AcceptedElapsedTimeMs))
             .ToListAsync(cancellationToken);
 
         if (session.Status != GameSessionStatus.Active)
@@ -213,12 +232,25 @@ public class GameSessionService
 
             var position = (short)(acceptedAnswers.Count + 1);
 
+            var elapsedMs = CalculateElapsedTimeMs(
+                session.StartedAt,
+                receivedAt,
+                session.NormalCompletionMs);
+
+            var previousElapsedMs =
+                acceptedAnswers.LastOrDefault()?.AcceptedElapsedTimeMs ?? 0L;
+
+            elapsedMs = Math.Max(
+                elapsedMs,
+                previousElapsedMs);
+
             var sessionAnswer = new SessionAnswer
             {
                 SessionId = session.Id,
                 ChallengeId = session.ChallengeId,
                 AnswerId = matchedAnswer.Id,
-                Position = position
+                Position = position,
+                AcceptedElapsedTimeMs = elapsedMs
             };
 
             _dbContext.SessionAnswers.Add(sessionAnswer);
@@ -226,7 +258,8 @@ public class GameSessionService
             acceptedAnswers.Add(new AcceptedAnswerResponse(
                 matchedAnswer.Id,
                 matchedAnswer.DisplayName,
-                position));
+                position,
+                elapsedMs));
 
             var hadNormalCompletion =
                 session.NormalCompletionMs.HasValue;
@@ -237,7 +270,7 @@ public class GameSessionService
             RecordCompletionMilestones(
                 session,
                 acceptedAnswers.Count,
-                now);
+                elapsedMs);
 
             await _dbContext.SaveChangesAsync(cancellationToken);
 
@@ -293,6 +326,8 @@ public class GameSessionService
         Guid sessionId,
         CancellationToken cancellationToken)
     {
+        var receivedAt = _timeProvider.GetUtcNow();
+
         await using var transaction =
             await _dbContext.Database.BeginTransactionAsync(
                 IsolationLevel.ReadCommitted,
@@ -315,6 +350,12 @@ public class GameSessionService
         {
             return new SessionOperationResult<GameSessionResponse>(
                 SessionOperationOutcome.SessionExpired);
+        }
+
+        if (receivedAt < session.StartedAt)
+        {
+            return new SessionOperationResult<GameSessionResponse>(
+                SessionOperationOutcome.SessionNotStarted);
         }
 
         if (session.Status == GameSessionStatus.Active)
@@ -376,7 +417,8 @@ public class GameSessionService
                     .Select(answer => new AcceptedAnswerResponse(
                         answer.AnswerId,
                         answer.Answer.DisplayName,
-                        answer.Position))
+                        answer.Position,
+                        answer.AcceptedElapsedTimeMs))
                     .ToList()
             })
             .SingleOrDefaultAsync(cancellationToken);
@@ -458,13 +500,8 @@ public class GameSessionService
     private static void RecordCompletionMilestones(
         GameSession session,
         int correctCount,
-        DateTimeOffset now)
+        long elapsedMs)
     {
-        var elapsedMs = CalculateElapsedTimeMs(
-            session.StartedAt,
-            now,
-            session.NormalCompletionMs);
-
         if (correctCount == 10 &&
             session.NormalCompletionMs is null)
         {
