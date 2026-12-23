@@ -143,7 +143,9 @@ function GameScreen({
 
     setFeedback(null)
 
-    const result = await submitAnswer(answer)
+    const submittedAnswer = answer.trim()
+
+    const result = await submitAnswer(submittedAnswer)
 
     if (result === null) {
       inputRef.current?.focus()
@@ -159,7 +161,8 @@ function GameScreen({
 
     setFeedback(previous => ({
       status,
-      submissionId: (previous?.submissionId ?? 0) + 1
+      submissionId: (previous?.submissionId ?? 0) + 1,
+      answer: submittedAnswer
     }))
 
     if (status === 'correct' || status === 'duplicate') {

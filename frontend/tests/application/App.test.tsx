@@ -498,7 +498,9 @@ describe('App gameplay', () => {
     submitInput('Invalid answer')
 
     expect(
-      await screen.findByText('Answer not accepted.')
+      await screen.findByText(
+        '"Invalid answer" - Answer not accepted'
+      )
     ).toBeInTheDocument()
 
     // Incorrect input remains available for correction.
@@ -524,7 +526,9 @@ describe('App gameplay', () => {
     submitInput('Answer 1')
 
     expect(
-      await screen.findByText('Already submitted!')
+      await screen.findByText(
+        '"Answer 1" - Already submitted'
+      )
     ).toBeInTheDocument()
 
     expect(answerInput()).toHaveValue('')

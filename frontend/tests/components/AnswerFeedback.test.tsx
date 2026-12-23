@@ -14,10 +14,10 @@ describe('AnswerFeedback', () => {
     expect(screen.queryByText('Correct!'))
       .not.toBeInTheDocument()
 
-    expect(screen.queryByText('Answer not accepted.'))
+    expect(screen.queryByText(/Answer not accepted/))
       .not.toBeInTheDocument()
 
-    expect(screen.queryByText('Already submitted!'))
+    expect(screen.queryByText(/Already submitted/))
       .not.toBeInTheDocument()
 
     expect(screen.queryByText('Submitting answer...'))
@@ -26,8 +26,8 @@ describe('AnswerFeedback', () => {
 
   it.each([
     ['correct', 'Correct!'],
-    ['incorrect', 'Answer not accepted.'],
-    ['duplicate', 'Already submitted!']
+    ['incorrect', '"Piano" - Answer not accepted'],
+    ['duplicate', '"Piano" - Already submitted']
   ] as const)(
     'displays the appropriate message for %s feedback',
     (status, expected) => {
@@ -35,7 +35,8 @@ describe('AnswerFeedback', () => {
         <AnswerFeedback
           feedback={{
             status,
-            submissionId: 1
+            submissionId: 1,
+            answer: 'Piano'
           }}
           isSubmitting={false}
         />
@@ -63,7 +64,8 @@ describe('AnswerFeedback', () => {
       <AnswerFeedback
         feedback={{
           status: 'correct',
-          submissionId: 1
+          submissionId: 1,
+          answer: 'Piano'
         }}
         isSubmitting={true}
       />
@@ -91,7 +93,8 @@ describe('AnswerFeedback', () => {
       <AnswerFeedback
         feedback={{
           status: 'correct',
-          submissionId: 1
+          submissionId: 1,
+          answer: 'Piano'
         }}
         isSubmitting={false}
       />
