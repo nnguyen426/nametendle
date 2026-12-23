@@ -59,7 +59,7 @@ describe('AnswerFeedback', () => {
       .toBeInTheDocument()
   })
 
-  it('prioritizes pending feedback over previous feedback', () => {
+  it('keeps feedback visible while other submissions are pending', () => {
     render(
       <AnswerFeedback
         feedback={{
@@ -71,10 +71,10 @@ describe('AnswerFeedback', () => {
       />
     )
 
-    expect(screen.getByText('Submitting answer...'))
+    expect(screen.getByText('Correct!'))
       .toBeInTheDocument()
 
-    expect(screen.queryByText('Correct!'))
+    expect(screen.queryByText('Submitting answer...'))
       .not.toBeInTheDocument()
   })
 

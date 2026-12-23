@@ -52,6 +52,7 @@ function GameScreen({
     isFinished,
     isUnavailable,
     isBusy,
+    isQueueFull,
     pendingAction,
     requiresRecovery,
     errorMessage,
@@ -133,43 +134,47 @@ function GameScreen({
     if (
       isFinished ||
       isUnavailable ||
-      isBusy ||
+      isQueueFull ||
       requiresRecovery ||
+      pendingAction === 'give-up' ||
+      pendingAction === 'recover' ||
       !answer.trim() ||
       giveUpVisibility !== 'closed'
     ) {
       return
     }
 
-    setFeedback(null)
-
     const submittedAnswer = answer.trim()
 
-    const result = await submitAnswer(submittedAnswer)
+    const submission = submitAnswer(submittedAnswer)
 
-    if (result === null) {
-      inputRef.current?.focus()
+    if (submission === null) {
       return
     }
 
-    const status = result.status
+    // Clear the input immediately after accepting the
+    // submission into the queue.
+    clearAnswer()
 
-    if (status === 'closed') {
-      clearAnswer()
+    const result = await submission
+
+    if (
+      result === null ||
+      result.status === 'closed'
+    ) {
+      return
+    }
+
+    if (result.sessionStatus !== 'active') {
+      setAnswer('')
       return
     }
 
     setFeedback(previous => ({
-      status,
+      status: result.status as AnswerFeedbackData['status'],
       submissionId: (previous?.submissionId ?? 0) + 1,
       answer: submittedAnswer
     }))
-
-    if (status === 'correct' || status === 'duplicate') {
-      clearAnswer()
-    } else {
-      inputRef.current?.focus()
-    }
   }
 
   function handleGiveUp() {
@@ -249,9 +254,12 @@ function GameScreen({
         disabled={
           isFinished ||
           isUnavailable ||
-          requiresRecovery
+          requiresRecovery ||
+          pendingAction === 'give-up' ||
+          pendingAction === 'recover'
         }
         isBusy={isBusy}
+        submitDisabled={isQueueFull}
         inputRef={inputRef}
         onChange={setAnswer}
         onClear={clearAnswer}
@@ -262,6 +270,12 @@ function GameScreen({
         feedback={isFinished || isUnavailable ? null : feedback}
         isSubmitting={pendingAction === 'submit'}
       />
+
+      {isQueueFull && !isFinished && (
+        <p className="game-request-status" role="status">
+          Answer queue full. Waiting for the server...
+        </p>
+      )}
 
       {pendingAction !== null &&
         pendingAction !== 'submit' && (

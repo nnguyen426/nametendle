@@ -30,18 +30,18 @@ function AnswerFeedback({
 }: AnswerFeedbackProps) {
   return (
     <div className="answer-feedback" aria-live="polite">
-      {isSubmitting ? (
-        <span className="feedback-message--pending">
-          Submitting answer...
-        </span>
-      ) : feedback && (
+      {feedback ? (
         <span
           key={feedback.submissionId}
           className={`feedback-message feedback-message--${feedback.status}`}
         >
           {feedbackMessages[feedback.status](feedback.answer)}
         </span>
-      )}
+      ) : isSubmitting ? (
+        <span className="feedback-message--pending">
+          Submitting answer...
+        </span>
+      ) : null}
     </div>
   )
 }

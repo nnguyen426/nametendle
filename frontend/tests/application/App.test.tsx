@@ -29,6 +29,7 @@ import type { TargetCount } from '../../src/types/game'
 import { createSessionResponse } from '../fixtures/sessionFixtures'
 import { createStatistics } from '../fixtures/statisticsFixtures'
 import { installDialogMocks } from '../mocks/dialogMocks'
+import { createDeferredPromise } from '../fixtures/deferredPromise'
 
 const HISTORY_KEY = 'nametendle:history:v1'
 
@@ -503,9 +504,9 @@ describe('App gameplay', () => {
       )
     ).toBeInTheDocument()
 
-    // Incorrect input remains available for correction.
+    // The input clears immediately so the player can continue.
     expect(answerInput())
-      .toHaveValue('Invalid answer')
+      .toHaveValue('')
 
     expect(
       screen.getByRole('progressbar')
@@ -545,6 +546,69 @@ describe('App gameplay', () => {
 
     expect(readHistory().games[0].acceptedAnswers)
       .toEqual(['Answer 1'])
+  })
+
+  it('allows continued typing and submission while responses are pending', async () => {
+    const firstRequest =
+      createDeferredPromise<Response>()
+
+    const secondRequest =
+      createDeferredPromise<Response>()
+
+    routes.submit
+      .mockReturnValueOnce(firstRequest.promise)
+      .mockReturnValueOnce(secondRequest.promise)
+
+    await startNormalGame()
+
+    submitInput('Invalid answer')
+
+    expect(answerInput()).toHaveValue('')
+    expect(answerInput()).toBeEnabled()
+
+    // Submit another answer before the first response arrives.
+    submitInput('Answer 1')
+
+    expect(answerInput()).toHaveValue('')
+
+    expect(routes.submit).toHaveBeenCalledTimes(2)
+
+    // Begin typing a third answer.
+    fireEvent.change(answerInput(), {
+      target: {
+        value: 'Answer 2'
+      }
+    })
+
+    await act(async () => {
+      firstRequest.resolve(
+        json(createSubmission(0, 'incorrect'))
+      )
+    })
+
+    expect(
+      await screen.findByText(
+        '"Invalid answer" - Answer not accepted'
+      )
+    ).toBeInTheDocument()
+
+    expect(answerInput()).toHaveValue('Answer 2')
+
+    await act(async () => {
+      secondRequest.resolve(
+        json(createSubmission(1))
+      )
+    })
+
+    expect(
+      await screen.findByText('Correct!')
+    ).toBeInTheDocument()
+
+    expect(answerInput()).toHaveValue('Answer 2')
+
+    expect(
+      screen.getByRole('progressbar')
+    ).toHaveAttribute('aria-valuenow', '1')
   })
 
   it('allows cancelling a give-up request before confirming it', async () => {
