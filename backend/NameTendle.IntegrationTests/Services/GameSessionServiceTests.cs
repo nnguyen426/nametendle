@@ -1211,12 +1211,13 @@ public class GameSessionServiceTests :
         Assert.Equal(33.33m, hardOnlyAnswer.OverallPopularityPercent);
 
         // Rankings use the same finalized-session denominator.
-        var mostCommon = Assert.Single(
-            stats.MostCommonAnswers,
-            answer => answer.Name == "Answer 02");
+        Assert.Equal(5, stats.MostCommonAnswers.Count);
 
-        Assert.Equal(2L, mostCommon.OverallCount);
-        Assert.Equal(66.67m, mostCommon.OverallPopularityPercent);
+        Assert.All(stats.MostCommonAnswers, answer =>
+        {
+            Assert.Equal(2L, answer.OverallCount);
+            Assert.Equal(66.67m, answer.OverallPopularityPercent);
+        });
 
         var rareAnswer = Assert.Single(
             stats.RarestAnswers,

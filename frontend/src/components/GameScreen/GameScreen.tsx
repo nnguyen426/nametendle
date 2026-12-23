@@ -59,14 +59,14 @@ function GameScreen({
     submitAnswer,
     giveUp,
     recoverSession
-} = useGameSession({
-  sessionKey,
-  challengeNumber: challenge.number,
-  startedAt,
-  expiresAt,
-  initialProgress,
-  historySession
-})
+  } = useGameSession({
+    sessionKey,
+    challengeNumber: challenge.number,
+    startedAt,
+    expiresAt,
+    initialProgress,
+    historySession
+  })
 
   const {
     state: statisticsState,

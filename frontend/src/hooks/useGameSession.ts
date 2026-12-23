@@ -269,14 +269,6 @@ export function useGameSession({
         return null
       }
 
-      if (error instanceof ApiError && error.status === 429) {
-        setErrorMessage(
-          'Too many requests. Please wait a moment and try again.'
-        )
-
-        return null
-      }
-
       await recoverProgress()
 
       return null

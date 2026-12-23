@@ -192,7 +192,7 @@ public class StatisticsQueryService
                 statistic.NormalCount + statistic.HardCount);
 
         var rows = await orderedQuery
-            .ThenBy(statistic => statistic.Answer.DisplayName)
+            .ThenBy(_ => EF.Functions.Random())
             .ThenBy(statistic => statistic.AnswerId)
             .Take(RankedAnswerLimit)
             .Select(statistic => new
