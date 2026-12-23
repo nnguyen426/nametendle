@@ -7,7 +7,7 @@ import type { GameStatisticsState } from '../../hooks/useGameStatistics'
 import { useGameStreaks } from '../../hooks/useGameStreaks'
 import Modal from '../Modal/Modal'
 import CompletionTimeChart from '../CompletionTimeChart/CompletionTimeChart'
-import DailyStatistics from '../DailyStatistics/DailyStatistics'
+import MoreStatistics from '../MoreStatistics/MoreStatistics'
 import './GameResults.css'
 
 interface GameResultsProps {
@@ -122,7 +122,7 @@ function GameResults({
       viewKey={view}
       title={
         visibleStatistics !== null
-          ? 'Daily statistics'
+          ? 'More statistics'
           : isCompleted
             ? 'Great job!'
             : 'Nice try!'
@@ -141,7 +141,7 @@ function GameResults({
       onAfterClose={handleAfterClose}
     >
       {visibleStatistics !== null ? (
-        <DailyStatistics
+        <MoreStatistics
           prompt={prompt}
           statistics={visibleStatistics}
           onBack={() => setView('results')}

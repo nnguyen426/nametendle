@@ -37,6 +37,7 @@
   /* Charts */
   --color-chart-bar: #aab7ad;
   --color-chart-highlight: var(--color-primary);
+  --color-chart-average: #2b6ca3;
 
   /* Border radii */
   --radius-sm: 6px;
@@ -93,4 +94,5 @@
   /* Charts */
   --color-chart-bar: #656565;
   --color-chart-highlight: var(--color-primary);
+  --color-chart-average: #79afe0;
 }

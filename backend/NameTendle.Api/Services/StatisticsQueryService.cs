@@ -49,7 +49,8 @@ public class StatisticsQueryService
                     .Select(answer => new AcceptedAnswerResponse(
                         answer.AnswerId,
                         answer.Answer.DisplayName,
-                        answer.Position))
+                        answer.Position,
+                        answer.AcceptedElapsedTimeMs))
                     .ToList()
             })
             .SingleOrDefaultAsync(cancellationToken);
@@ -158,13 +159,28 @@ public class StatisticsQueryService
             mostCommon: false,
             cancellationToken: cancellationToken);
 
+        var timingStatistics =
+            await _dbContext.AnswerTimingStatistics
+                .AsNoTracking()
+                .Where(statistic =>
+                    statistic.DailyChallengeId ==
+                        session.DailyChallengeId)
+                .ToDictionaryAsync(
+                    statistic => statistic.Position,
+                    cancellationToken);
+
+        var answerTimings = BuildAnswerTimings(
+            session.AcceptedAnswers,
+            timingStatistics);
+
         var response = new SessionStatisticsResponse(
             ChallengeNumber: session.Number,
             Normal: normalHistogram,
             Hard: hardHistogram,
             AnswerPopularity: answerPopularity,
             MostCommonAnswers: mostCommonAnswers,
-            RarestAnswers: rarestAnswers);
+            RarestAnswers: rarestAnswers,
+            AnswerTimings: answerTimings);
 
         await transaction.CommitAsync(cancellationToken);
 
@@ -290,6 +306,83 @@ public class StatisticsQueryService
                     StatisticsRules.CalculatePercentage(
                         overallCount,
                         totalFinalizedSessions)));
+        }
+
+        return results.AsReadOnly();
+    }
+
+    private static IReadOnlyList<AnswerTimingResponse>
+        BuildAnswerTimings(
+            IReadOnlyList<AcceptedAnswerResponse> acceptedAnswers,
+            IReadOnlyDictionary<short, AnswerTimingStatistic> statistics)
+    {
+        var answersByPosition = acceptedAnswers
+            .ToDictionary(answer => answer.Position);
+
+        var results = new List<AnswerTimingResponse>(
+            StatisticsRules.HardTargetCount);
+
+        for (
+            short position = 1;
+            position <= StatisticsRules.HardTargetCount;
+            position++)
+        {
+            answersByPosition.TryGetValue(
+                position,
+                out var answer);
+
+            long? personalIntervalMs = null;
+
+            if (answer?.AcceptedElapsedTimeMs is long elapsedMs)
+            {
+                long? previousElapsedMs = position == 1
+                    ? 0L
+                    : answersByPosition
+                        .GetValueOrDefault((short)(position - 1))
+                        ?.AcceptedElapsedTimeMs;
+
+                if (
+                    previousElapsedMs.HasValue &&
+                    elapsedMs >= previousElapsedMs.Value)
+                {
+                    personalIntervalMs =
+                        elapsedMs - previousElapsedMs.Value;
+                }
+            }
+
+            statistics.TryGetValue(
+                position,
+                out var statistic);
+
+            var totalIntervalMs =
+                statistic?.TotalIntervalMs ?? 0L;
+
+            var sampleCount =
+                statistic?.SampleCount ?? 0L;
+
+            // Exclude the current player's contribution
+            // only if their interval was eligible.
+            if (
+                personalIntervalMs is long intervalMs &&
+                intervalMs >= 0 &&
+                intervalMs <
+                    StatisticsRules.MaximumEligibleAnswerIntervalMs &&
+                sampleCount > 0)
+            {
+                totalIntervalMs -= intervalMs;
+                sampleCount--;
+            }
+
+            decimal? averageIntervalMs = sampleCount > 0
+                ? (decimal)totalIntervalMs / sampleCount
+                : null;
+
+            results.Add(new AnswerTimingResponse(
+                Position: position,
+                PersonalAnswer: answer?.Name,
+                PersonalIntervalMs: personalIntervalMs,
+                AverageIntervalMs: averageIntervalMs,
+                OtherPlayerCount: sampleCount));
         }
 
         return results.AsReadOnly();

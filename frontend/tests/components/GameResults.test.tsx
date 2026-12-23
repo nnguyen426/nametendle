@@ -389,7 +389,7 @@ describe('GameResults', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('navigates between the results and detailed statistics views', async () => {
+  it('navigates between results and the tabbed statistics view', async () => {
     const user = userEvent.setup()
 
     renderResults()
@@ -402,7 +402,7 @@ describe('GameResults', () => {
 
     expect(
       screen.getByRole('dialog', {
-        name: 'Daily statistics'
+        name: 'More statistics'
       })
     ).toBeInTheDocument()
 
@@ -411,14 +411,36 @@ describe('GameResults', () => {
     ).toBeInTheDocument()
 
     expect(
+      screen.getByRole('tab', {
+        name: 'Personal graph'
+      })
+    ).toHaveAttribute('aria-selected', 'true')
+
+    expect(
+      screen.getByText('Time per correct answer')
+    ).toBeInTheDocument()
+
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Most common answers'
+      })
+    ).not.toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('tab', {
+        name: 'Daily stats'
+      })
+    )
+
+    expect(
       screen.getByRole('heading', {
         name: 'Most common answers'
       })
     ).toBeInTheDocument()
 
     expect(
-      screen.queryByRole('button', {
-        name: 'Share results'
+      screen.queryByRole('tab', {
+        name: 'Leaderboard'
       })
     ).not.toBeInTheDocument()
 
@@ -439,6 +461,19 @@ describe('GameResults', () => {
         name: 'Share results'
       })
     ).toBeEnabled()
+
+    // Reopening statistics should return to the first tab.
+    await user.click(
+      screen.getByRole('button', {
+        name: 'More statistics'
+      })
+    )
+
+    expect(
+      screen.getByRole('tab', {
+        name: 'Personal graph'
+      })
+    ).toHaveAttribute('aria-selected', 'true')
   })
 
   it('requests closure when viewing answers', async () => {

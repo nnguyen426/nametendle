@@ -112,6 +112,36 @@ namespace NameTendle.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NameTendle.Api.Entities.AnswerTimingStatistic", b =>
+                {
+                    b.Property<int>("DailyChallengeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("daily_challenge_id");
+
+                    b.Property<short>("Position")
+                        .HasColumnType("smallint")
+                        .HasColumnName("position");
+
+                    b.Property<long>("SampleCount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("sample_count");
+
+                    b.Property<long>("TotalIntervalMs")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total_interval_ms");
+
+                    b.HasKey("DailyChallengeId", "Position");
+
+                    b.ToTable("answer_timing_statistics", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_answer_timing_position", "position BETWEEN 1 AND 20");
+
+                            t.HasCheckConstraint("ck_answer_timing_sample_count", "sample_count > 0");
+
+                            t.HasCheckConstraint("ck_answer_timing_total_interval", "total_interval_ms >= 0");
+                        });
+                });
+
             modelBuilder.Entity("NameTendle.Api.Entities.Challenge", b =>
                 {
                     b.Property<int>("Id")
@@ -392,6 +422,17 @@ namespace NameTendle.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Answer");
+
+                    b.Navigation("DailyChallenge");
+                });
+
+            modelBuilder.Entity("NameTendle.Api.Entities.AnswerTimingStatistic", b =>
+                {
+                    b.HasOne("NameTendle.Api.Entities.DailyChallenge", "DailyChallenge")
+                        .WithMany()
+                        .HasForeignKey("DailyChallengeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("DailyChallenge");
                 });

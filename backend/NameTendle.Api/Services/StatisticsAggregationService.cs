@@ -280,6 +280,66 @@ public class StatisticsAggregationService
                     + EXCLUDED.hard_count
             """,
             cancellationToken);
+
+        await RecordAnswerTimingStatisticsAsync(
+            sessionIds,
+            cancellationToken);
+    }
+
+    private async Task RecordAnswerTimingStatisticsAsync(
+        Guid[] sessionIds,
+        CancellationToken cancellationToken)
+    {
+        await _dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            WITH answer_intervals AS (
+                SELECT
+                    gs.daily_challenge_id,
+                    sa.position,
+                    sa.accepted_elapsed_time_ms -
+                        LAG(
+                            sa.accepted_elapsed_time_ms,
+                            1,
+                            0::bigint
+                        ) OVER (
+                            PARTITION BY sa.session_id
+                            ORDER BY sa.position
+                        ) AS interval_ms
+                FROM game_sessions AS gs
+                INNER JOIN session_answers AS sa
+                    ON sa.session_id = gs.id
+                WHERE gs.id = ANY({sessionIds})
+            )
+            INSERT INTO answer_timing_statistics (
+                daily_challenge_id,
+                position,
+                total_interval_ms,
+                sample_count
+            )
+            SELECT
+                daily_challenge_id,
+                position,
+                SUM(interval_ms)::bigint,
+                COUNT(*)
+            FROM answer_intervals
+            WHERE interval_ms >= 0
+                AND interval_ms < {StatisticsRules.MaximumEligibleAnswerIntervalMs}
+            GROUP BY
+                daily_challenge_id,
+                position
+            ORDER BY
+                daily_challenge_id,
+                position
+            ON CONFLICT (daily_challenge_id, position)
+            DO UPDATE SET
+                total_interval_ms =
+                    answer_timing_statistics.total_interval_ms
+                    + EXCLUDED.total_interval_ms,
+                sample_count =
+                    answer_timing_statistics.sample_count
+                    + EXCLUDED.sample_count
+            """,
+            cancellationToken);
     }
 
     private async Task IncrementFinalizedSessionCountAsync(

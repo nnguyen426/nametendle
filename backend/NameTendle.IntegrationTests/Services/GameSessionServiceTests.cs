@@ -715,6 +715,31 @@ public class GameSessionServiceTests :
         Assert.Empty(
             await dbContext.SessionAnswers.ToListAsync());
 
+        var answerTimings = await dbContext.AnswerTimingStatistics
+            .OrderBy(statistic => statistic.Position)
+            .ToListAsync();
+
+        Assert.Equal(10, answerTimings.Count);
+
+        // Both games contributed to the first three positions.
+        Assert.All(
+            answerTimings.Take(3),
+            timing =>
+            {
+                Assert.Equal(2L, timing.SampleCount);
+                Assert.Equal(6_000L, timing.TotalIntervalMs);
+            });
+
+        // Only the completed normal-mode game contributed
+        // to positions four through ten.
+        Assert.All(
+            answerTimings.Skip(3),
+            timing =>
+            {
+                Assert.Equal(1L, timing.SampleCount);
+                Assert.Equal(3_000L, timing.TotalIntervalMs);
+            });
+
         var outcomes =
             await dbContext.DailyOutcomeStatistics
                 .ToDictionaryAsync(
@@ -1392,6 +1417,132 @@ public class GameSessionServiceTests :
 
         Assert.Equal(2L, finalizedCounts[10]);
         Assert.Equal(1L, finalizedCounts[20]);
+    }
+
+    [Fact]
+    public async Task Statistics_AnswerTimings_CombineModesAndExcludeCurrentPlayer()
+    {
+        // Player A completes normal mode at three
+        // seconds per correct answer.
+        var first = await StartAsync();
+
+        await SubmitRangeAsync(
+            first.SessionId,
+            1,
+            10);
+
+        var initialStats = await GetStatisticsAsync(
+            first.SessionId);
+
+        Assert.Equal(20, initialStats.AnswerTimings.Count);
+
+        // No other players have played yet.
+        Assert.All(
+            initialStats.AnswerTimings,
+            timing =>
+            {
+                Assert.Null(timing.AverageIntervalMs);
+                Assert.Equal(0L, timing.OtherPlayerCount);
+            });
+
+        // Player B completes hard mode, with an
+        // excessively long interval before answer two.
+        var second = await StartAsync(20);
+
+        _clock.Advance(TimeSpan.FromSeconds(4));
+
+        await SubmitAsync(
+            second.SessionId,
+            AnswerText(1));
+
+        _clock.Advance(TimeSpan.FromMinutes(10));
+
+        await SubmitAsync(
+            second.SessionId,
+            AnswerText(2));
+
+        _clock.Advance(TimeSpan.FromSeconds(5));
+
+        await SubmitAsync(
+            second.SessionId,
+            AnswerText(3));
+
+        await SubmitRangeAsync(
+            second.SessionId,
+            4,
+            20);
+
+        // Player C gives up after two correct answers.
+        var third = await StartAsync();
+
+        _clock.Advance(TimeSpan.FromSeconds(7));
+
+        await SubmitAsync(
+            third.SessionId,
+            AnswerText(1));
+
+        _clock.Advance(TimeSpan.FromSeconds(6));
+
+        await SubmitAsync(
+            third.SessionId,
+            AnswerText(2));
+
+        await WithServiceAsync(
+            service => service.GiveUpAsync(
+                third.SessionId,
+                CancellationToken.None));
+
+        var stats = await GetStatisticsAsync(
+            first.SessionId);
+
+        Assert.Equal(20, stats.AnswerTimings.Count);
+
+        var answerOne = stats.AnswerTimings[0];
+
+        Assert.Equal("Answer 01", answerOne.PersonalAnswer);
+        Assert.Equal(3_000L, answerOne.PersonalIntervalMs);
+        Assert.Equal(5_500m, answerOne.AverageIntervalMs);
+        Assert.Equal(2L, answerOne.OtherPlayerCount);
+
+        // Player B's ten-minute interval is excluded.
+        var answerTwo = stats.AnswerTimings[1];
+
+        Assert.Equal(3_000L, answerTwo.PersonalIntervalMs);
+        Assert.Equal(6_000m, answerTwo.AverageIntervalMs);
+        Assert.Equal(1L, answerTwo.OtherPlayerCount);
+
+        // Subsequent eligible intervals still contribute.
+        Assert.Equal(
+            5_000m,
+            stats.AnswerTimings[2].AverageIntervalMs);
+
+        // A normal-mode player can still see the
+        // average for the later hard-mode answers.
+        var answerEleven = stats.AnswerTimings[10];
+
+        Assert.Null(answerEleven.PersonalAnswer);
+        Assert.Null(answerEleven.PersonalIntervalMs);
+        Assert.Equal(3_000m, answerEleven.AverageIntervalMs);
+        Assert.Equal(1L, answerEleven.OtherPlayerCount);
+
+        // The excluded interval remains available
+        // in Player B's personal data.
+        var hardStats = await GetStatisticsAsync(
+            second.SessionId);
+
+        var hardAnswerTwo = hardStats.AnswerTimings[1];
+
+        Assert.Equal(
+            600_000L,
+            hardAnswerTwo.PersonalIntervalMs);
+
+        Assert.Equal(
+            4_500m,
+            hardAnswerTwo.AverageIntervalMs);
+
+        Assert.Equal(
+            2L,
+            hardAnswerTwo.OtherPlayerCount);
     }
 
     // Test helpers

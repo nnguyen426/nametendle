@@ -6,5 +6,6 @@ public sealed record SessionStatisticsResponse(
     CompletionHistogramResponse Hard,
     IReadOnlyList<AnswerPopularityResponse> AnswerPopularity,
     IReadOnlyList<RankedAnswerResponse> MostCommonAnswers,
-    IReadOnlyList<RankedAnswerResponse> RarestAnswers
+    IReadOnlyList<RankedAnswerResponse> RarestAnswers,
+    IReadOnlyList<AnswerTimingResponse> AnswerTimings
 );

@@ -36,6 +36,7 @@ export function createStatistics(
     normal: createHistogram(10),
     hard: createHistogram(20),
     answerPopularity: [],
+    answerTimings: [],
     mostCommonAnswers: [
       {
         id: 1,

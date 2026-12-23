@@ -98,11 +98,20 @@ export interface RankedAnswerResponse {
   readonly overallPopularityPercent: number | null
 }
 
+export interface AnswerTimingResponse {
+  readonly position: number
+  readonly personalAnswer: string | null
+  readonly personalIntervalMs: number | null
+  readonly averageIntervalMs: number | null
+  readonly otherPlayerCount: number
+}
+
 export interface SessionStatisticsResponse {
   readonly challengeNumber: number
   readonly normal: CompletionHistogramResponse
   readonly hard: CompletionHistogramResponse
   readonly answerPopularity: readonly AnswerPopularityResponse[]
+  readonly answerTimings: readonly AnswerTimingResponse[]
   readonly mostCommonAnswers: readonly RankedAnswerResponse[]
   readonly rarestAnswers: readonly RankedAnswerResponse[]
 }

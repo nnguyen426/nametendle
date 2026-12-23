@@ -29,6 +29,9 @@ public class NameTendleDbContext : DbContext
     public DbSet<AnswerStatistic> AnswerStatistics =>
         Set<AnswerStatistic>();
 
+    public DbSet<AnswerTimingStatistic> AnswerTimingStatistics =>
+        Set<AnswerTimingStatistic>();
+
     public DbSet<CompletionHistogramBucket>
         CompletionHistogramBuckets =>
             Set<CompletionHistogramBucket>();
