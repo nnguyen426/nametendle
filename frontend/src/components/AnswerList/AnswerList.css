@@ -49,6 +49,7 @@
   min-width: 0;
   font-weight: 500;
   overflow-wrap: anywhere;
+  hyphens: none;
 }
 
 .answer-checkmark {
@@ -99,12 +100,34 @@
 }
 
 @media (max-width: 480px) {
+  .answer-list.two-columns.answer-list--finished {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-flow: row;
+  }
+
   .answer-list.two-columns .answer-slot {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .answer-list.two-columns .answer-number {
+    min-width: 0;
+    line-height: 1.25;
+  }
+
+  .answer-list.two-columns .answer-value {
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+    hyphenate-limit-chars: auto 3 3;
   }
 
   .answer-list.two-columns .answer-popularity {
-    max-width: 100%;
-    overflow-wrap: anywhere;
+    grid-column: 3;
+    margin-left: 0;
   }
 }

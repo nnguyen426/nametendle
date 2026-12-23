@@ -29,9 +29,9 @@ function AnswerList({
   
   return (
     <ol
-      className={`answer-list ${
-        targetCount === 20 ? 'two-columns' : ''
-      }`}
+      className={`answer-list${
+        targetCount === 20 ? ' two-columns' : ''
+      }${isFinished ? ' answer-list--finished' : ''}`}
     >
       {Array.from({ length: targetCount }, (_, index) => {
         const acceptedAnswer = acceptedAnswers[index]
