@@ -49,7 +49,8 @@ const routes = {
   start: vi.fn<() => Promise<Response>>(),
   submit: vi.fn<() => Promise<Response>>(),
   giveUp: vi.fn<() => Promise<Response>>(),
-  statistics: vi.fn<() => Promise<Response>>()
+  statistics: vi.fn<() => Promise<Response>>(),
+  health: vi.fn<() => Promise<Response>>()
 }
 
 const fetchMock = vi.fn<typeof fetch>()
@@ -196,6 +197,10 @@ beforeEach(() => {
     json(createStatistics())
   )
 
+  routes.health.mockImplementation(async () =>
+    new Response('Healthy')
+  )
+
   fetchMock.mockImplementation(async (input, options) => {
     const url = getRequestUrl(input)
     const method = options?.method ?? 'GET'
@@ -220,7 +225,7 @@ beforeEach(() => {
         return routes.statistics()
 
       case 'GET /health':
-        return new Response('Healthy')
+        return routes.health()
 
       default:
         throw new Error(
@@ -792,6 +797,23 @@ describe('App gameplay', () => {
 
     expect(answerInput()).toBeEnabled()
     expect(answerInput()).toHaveFocus()
+  })
+
+  it('starts a game when the server warmup request is blocked', async () => {
+    routes.health.mockRejectedValueOnce(
+      new TypeError('Network request blocked')
+    )
+
+    await startNormalGame()
+
+    expect(routes.health).toHaveBeenCalledOnce()
+    expect(routes.start).toHaveBeenCalledOnce()
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Musical Instruments'
+      })
+    ).toBeInTheDocument()
   })
 })
 

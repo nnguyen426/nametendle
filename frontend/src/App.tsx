@@ -190,11 +190,16 @@ function App() {
       }
 
       const createSession = async () => {
+      try {
         await waitForServerReady(
           AbortSignal.timeout(REQUEST_TIMEOUT_MS)
         )
+      } catch {
+        // Server warmup is optional. Continue with session
+        // creation if the health check is blocked or fails.
+      }
 
-        const requestStartedAt = performance.now()
+      const requestStartedAt = performance.now()
 
         const response = await startGame(
           request,
