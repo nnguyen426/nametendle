@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react'
 import type { SessionStatisticsResponse } from '../../types/api'
 import AnswerTimingChart from '../AnswerTimingChart/AnswerTimingChart'
 import DailyStatistics from '../DailyStatistics/DailyStatistics'
+import StatisticsIcon from '../StatisticsIcon/StatisticsIcon'
 import './MoreStatistics.css'
 
 interface MoreStatisticsProps {
@@ -13,10 +14,9 @@ interface MoreStatisticsProps {
 }
 
 const TABS = [
-  { id: 'personal', label: 'Personal graph' },
-  { id: 'daily', label: 'Daily stats' }
+  { id: 'personal', label: 'Answer Times', icon: 'line' },
+  { id: 'daily', label: 'Daily Stats', icon: 'bar' }
 ] as const
-
 type StatisticsTab = typeof TABS[number]['id']
 
 function MoreStatistics({
@@ -98,7 +98,8 @@ function MoreStatistics({
               handleTabKeyDown(event, index)
             }
           >
-            {tab.label}
+            <StatisticsIcon variant={tab.icon} />
+            <span>{tab.label}</span>
           </button>
         ))}
       </div>
@@ -129,18 +130,18 @@ function MoreStatistics({
       <div className="more-statistics-actions">
         <button
           type="button"
-          className="button button--secondary button--full-width button--pressable"
+          className="button button--primary button--full-width button--pressable"
           onClick={onBack}
         >
-          Back to results
+          Back to Results
         </button>
 
         <button
           type="button"
-          className="button button--primary button--full-width button--pressable"
+          className="button button--secondary button--full-width button--pressable"
           onClick={onClose}
         >
-          View answers
+          View Answers
         </button>
       </div>
     </div>

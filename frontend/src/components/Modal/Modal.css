@@ -1,3 +1,8 @@
+html:has(.modal-dialog[open]),
+body:has(.modal-dialog[open]) {
+  overflow: hidden;
+}
+
 .modal-dialog {
   width: min(420px, calc(100% - 32px));
   max-height: calc(100dvh - 32px);
@@ -9,6 +14,7 @@
   color: var(--color-text);
   box-shadow: 0 12px 40px var(--color-shadow);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .modal-dialog[open] {
@@ -17,7 +23,6 @@
 
 .modal-dialog::backdrop {
   background: var(--color-modal-backdrop);
-  backdrop-filter: blur(2px);
   animation: backdrop-enter var(--duration-normal) ease-out;
 }
 

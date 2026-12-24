@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { AnswerTimingResponse } from '../../types/api'
 import {
   createAnswerTimingChart,
@@ -19,7 +19,10 @@ function AnswerTimingChart({
   const [activePosition, setActivePosition] =
     useState<number | null>(null)
 
-  const chart = createAnswerTimingChart(timings)
+  const chart = useMemo(
+    () => createAnswerTimingChart(timings),
+    [timings]
+  )
 
   const activePoint = chart.points.find(
     point => point.position === activePosition

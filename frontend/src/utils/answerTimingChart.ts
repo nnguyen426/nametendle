@@ -2,11 +2,11 @@ import type { AnswerTimingResponse } from '../types/api'
 
 export const TIMING_CHART = {
   width: 360,
-  height: 230,
+  height: 280,
   left: 34,
   right: 350,
   top: 18,
-  bottom: 194,
+  bottom: 244,
   answerCount: 20,
   maximumDisplayMs: 60_000
 } as const

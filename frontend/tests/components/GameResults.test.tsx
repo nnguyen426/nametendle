@@ -324,13 +324,13 @@ describe('GameResults', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'More statistics'
+        name: 'Compare Your Results'
       })
     ).toBeDisabled()
 
     expect(
       screen.getByRole('button', {
-        name: 'Share results'
+        name: 'Share Results'
       })
     ).toBeEnabled()
   })
@@ -354,13 +354,13 @@ describe('GameResults', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'More statistics'
+        name: 'Compare Your Results'
       })
     ).toBeDisabled()
 
     await user.click(
       screen.getByRole('button', {
-        name: 'Retry statistics'
+        name: 'Retry Statistics'
       })
     )
 
@@ -384,7 +384,7 @@ describe('GameResults', () => {
 
     expect(
       screen.queryByRole('button', {
-        name: 'Retry statistics'
+        name: 'Retry Statistics'
       })
     ).not.toBeInTheDocument()
   })
@@ -396,7 +396,7 @@ describe('GameResults', () => {
 
     await user.click(
       screen.getByRole('button', {
-        name: 'More statistics'
+        name: 'Compare Your Results'
       })
     )
 
@@ -412,7 +412,7 @@ describe('GameResults', () => {
 
     expect(
       screen.getByRole('tab', {
-        name: 'Personal graph'
+        name: 'Answer Times'
       })
     ).toHaveAttribute('aria-selected', 'true')
 
@@ -428,7 +428,7 @@ describe('GameResults', () => {
 
     await user.click(
       screen.getByRole('tab', {
-        name: 'Daily stats'
+        name: 'Daily Stats'
       })
     )
 
@@ -446,7 +446,7 @@ describe('GameResults', () => {
 
     await user.click(
       screen.getByRole('button', {
-        name: 'Back to results'
+        name: 'Back to Results'
       })
     )
 
@@ -458,21 +458,21 @@ describe('GameResults', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'Share results'
+        name: 'Share Results'
       })
     ).toBeEnabled()
 
     // Reopening statistics should return to the first tab.
     await user.click(
       screen.getByRole('button', {
-        name: 'More statistics'
+        name: 'Compare Your Results'
       })
     )
 
     expect(
       screen.getByRole('tab', {
-        name: 'Personal graph'
-      })
+        name: 'Answer Times'
+      })  
     ).toHaveAttribute('aria-selected', 'true')
   })
 
@@ -483,7 +483,7 @@ describe('GameResults', () => {
 
     await user.click(
       screen.getByRole('button', {
-        name: 'View answers'
+        name: 'View Answers'
       })
     )
 
@@ -505,7 +505,7 @@ describe('GameResults', () => {
 
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Share results'
+        name: 'Share Results'
       })
     )
 
@@ -552,7 +552,7 @@ describe('GameResults', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'Share results'
+        name: 'Share Results'
       })
     ).toBeEnabled()
   })
@@ -568,7 +568,7 @@ describe('GameResults', () => {
 
     await user.click(
       screen.getByRole('button', {
-        name: 'Share results'
+        name: 'Share Results'
       })
     )
 

@@ -29,21 +29,22 @@
   background: var(--color-primary-hover);
 }
 
-.button--secondary,
-.button--danger {
-  border-color: var(--color-border);
-  background: var(--color-surface);
-}
-
 .button--secondary {
+  border-color: var(--color-border-control);
+  background: var(--color-surface-muted);
   color: var(--color-text);
 }
 
+.button--secondary:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+}
+
 .button--danger {
+  border-color: var(--color-border);
+  background: var(--color-surface);
   color: var(--color-error);
 }
 
-.button--secondary:hover:not(:disabled),
 .button--danger:hover:not(:disabled) {
   background: var(--color-surface-muted);
 }

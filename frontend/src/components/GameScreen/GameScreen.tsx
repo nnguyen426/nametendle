@@ -392,7 +392,7 @@ function GameScreen({
             disabled={resultsVisibility === 'pending'}
             onClick={() => setResultsVisibility('open')}
           >
-            View results
+            View Results
           </button>
         </div>
       ) : !isUnavailable ? (

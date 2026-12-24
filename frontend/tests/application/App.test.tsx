@@ -364,7 +364,7 @@ describe('App gameplay', () => {
 
     await user.click(
       within(results).getByRole('button', {
-        name: 'View answers'
+        name: 'View Answers'
       })
     )
 
@@ -874,7 +874,7 @@ describe('App session recovery', () => {
 
     await user.click(
       screen.getByRole('button', {
-        name: 'View results'
+        name: 'View Results'
       })
     )
 
@@ -1191,7 +1191,7 @@ describe('App daily challenge lifecycle', () => {
 
     await user.click(
       within(results).getByRole('button', {
-        name: 'View answers'
+        name: 'View Answers'
       })
     )
 

@@ -1,21 +1,28 @@
 .modal-dialog.results-dialog {
   box-sizing: border-box;
   width: min(540px, calc(100% - 32px));
-  height: min(730px, calc(100dvh - 32px));
+  height: min(780px, calc(100dvh - 32px));
+  overflow: hidden;
 }
 
 .results-dialog .modal-content {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  height: 100%;
+  min-height: 0;
   padding: 20px;
 }
 
 .results-dialog .modal-view {
   display: flex;
   flex-direction: column;
-  flex: 1 0 auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.results-dialog .modal-header {
+  flex-shrink: 0;
 }
 
 .results-dialog .modal-close-button {
@@ -47,20 +54,31 @@
 .game-results {
   display: flex;
   flex-direction: column;
-  flex: 1 0 auto;
+  flex: 1 1 auto;
+  min-height: 0;
   text-align: center;
 }
 
-.results-difficulty {
-  align-self: center;
+.results-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable both-edges;
+}
+
+.results-body > * {
+  flex-shrink: 0;
 }
 
 .results-success-icon {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 8px;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 4px;
   border-radius: var(--radius-full);
   background: var(--color-success-subtle);
   color: var(--color-success);
@@ -70,7 +88,7 @@
 }
 
 .results-description {
-  margin: 6px 0 12px;
+  margin: 4px 0 8px;
   color: var(--color-text-muted);
   font-size: 14px;
 }
@@ -83,13 +101,14 @@
   color: var(--color-text-muted);
   font-size: 12px;
   font-weight: 600;
+  align-self: center;
 }
 
 .results-time {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin: 12px 0;
+  margin: 8px 0;
 }
 
 .results-stat-label {
@@ -145,31 +164,37 @@
 
 .results-chart-selector {
   display: flex;
-  gap: 4px;
+  gap: 8px;
   padding: 4px;
   margin-bottom: 8px;
   border-radius: var(--radius-md);
-  background: var(--color-surface-muted);
+  background: var(--color-surface);
 }
 
 .results-chart-option {
   flex: 1;
   min-width: 0;
-  padding: 8px 6px;
-  border: none;
+  padding: 7px 6px;
+  border: 1px solid var(--color-border-control);
   border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   transition:
     background-color var(--duration-fast) var(--easing-standard),
+    border-color var(--duration-fast) var(--easing-standard),
     color var(--duration-fast) var(--easing-standard);
+}
+
+.results-chart-option:hover:not([aria-pressed='true']) {
+  background: var(--color-surface-hover);
 }
 
 .results-chart-option[aria-pressed='true'] {
   background: var(--color-primary);
+  border-color: var(--color-primary);
   color: var(--color-on-primary);
 }
 
@@ -196,7 +221,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 0 0 8px;
+  margin: 0;
   color: var(--color-text-muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -222,11 +247,11 @@
 /* Compact Hard Mode layout */
 
 .game-results--hard .results-description {
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .game-results--hard .results-time {
-  margin: 6px 0;
+  margin: 4px 0;
 }
 
 .game-results--hard .results-time-value {
@@ -243,7 +268,7 @@
 }
 
 .game-results--hard .results-chart-option {
-  padding: 6px;
+  padding: 5px 6px;
 }
 
 .game-results--hard .results-chart-time {
@@ -260,7 +285,7 @@
 }
 
 .game-results--hard .completion-chart-columns {
-  height: 90px;
+  height: 80px;
   margin-top: 18px;
   margin-bottom: 22px;
 }
@@ -274,12 +299,16 @@
 .results-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex-shrink: 0;
   gap: 12px;
-  margin-top: auto;
-  padding-top: 8px;
+  padding-top: 12px;
 }
 
-.results-view-answers {
+.results-compare {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   grid-column: 1 / -1;
 }
 
