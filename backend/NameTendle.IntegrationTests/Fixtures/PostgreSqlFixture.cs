@@ -46,6 +46,7 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
                 session_answers,
                 game_sessions,
                 answer_statistics,
+                answer_timing_statistics,
                 completion_histogram_buckets,
                 daily_outcome_statistics,
                 daily_challenges,

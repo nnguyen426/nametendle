@@ -3,8 +3,7 @@ import {
   screen,
   within
 } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import DailyStatistics from '../../src/components/DailyStatistics/DailyStatistics'
 import {
   createHistogram,
@@ -12,19 +11,12 @@ import {
 } from '../fixtures/statisticsFixtures'
 
 describe('DailyStatistics', () => {
-  it('displays challenge information and completion summaries', () => {
+  it('displays completion summaries', () => {
     render(
       <DailyStatistics
-        prompt="Musical Instruments"
         statistics={createStatistics()}
-        onBack={vi.fn()}
-        onClose={vi.fn()}
       />
     )
-
-    expect(
-      screen.getByText('Daily #42 · Musical Instruments')
-    ).toBeInTheDocument()
 
     const summary = screen.getByRole('region', {
       name: 'Completion statistics'
@@ -77,10 +69,7 @@ describe('DailyStatistics', () => {
 
     render(
       <DailyStatistics
-        prompt="Musical Instruments"
         statistics={statistics}
-        onBack={vi.fn()}
-        onClose={vi.fn()}
       />
     )
 
@@ -96,10 +85,7 @@ describe('DailyStatistics', () => {
   it('renders the correct answers in each ranking section', () => {
     render(
       <DailyStatistics
-        prompt="Musical Instruments"
         statistics={createStatistics()}
-        onBack={vi.fn()}
-        onClose={vi.fn()}
       />
     )
 
@@ -130,38 +116,5 @@ describe('DailyStatistics', () => {
     expect(
       within(rare).queryByText('Piano')
     ).not.toBeInTheDocument()
-  })
-
-  it('calls the appropriate navigation handlers', async () => {
-    const user = userEvent.setup()
-    const onBack = vi.fn()
-    const onClose = vi.fn()
-
-    render(
-      <DailyStatistics
-        prompt="Musical Instruments"
-        statistics={createStatistics()}
-        onBack={onBack}
-        onClose={onClose}
-      />
-    )
-
-    await user.click(
-      screen.getByRole('button', {
-        name: 'Back to results'
-      })
-    )
-
-    expect(onBack).toHaveBeenCalledOnce()
-    expect(onClose).not.toHaveBeenCalled()
-
-    await user.click(
-      screen.getByRole('button', {
-        name: 'View answers'
-      })
-    )
-
-    expect(onClose).toHaveBeenCalledOnce()
-    expect(onBack).toHaveBeenCalledOnce()
   })
 })

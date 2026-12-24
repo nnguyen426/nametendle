@@ -10,6 +10,8 @@ public class SessionAnswer
 
     public short Position { get; set; }
 
+    public long? AcceptedElapsedTimeMs { get; set; }
+
     public GameSession GameSession { get; set; } = null!;
 
     public Answer Answer { get; set; } = null!;

@@ -1,0 +1,148 @@
+.answer-timing-chart {
+  margin: 0;
+  text-align: center;
+}
+
+.answer-timing-title {
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.answer-timing-plot {
+  position: relative;
+}
+
+.answer-timing-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.answer-timing-gridline {
+  stroke: var(--color-border-subtle);
+  stroke-width: 1;
+}
+
+.answer-timing-axis-label {
+  fill: var(--color-text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.answer-timing-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.answer-timing-line--personal {
+  stroke: var(--color-chart-highlight);
+}
+
+.answer-timing-line--average {
+  stroke: var(--color-chart-average);
+  stroke-dasharray: 4 3;
+}
+
+.answer-timing-point--personal {
+  fill: var(--color-chart-highlight);
+}
+
+.answer-timing-point--average {
+  fill: var(--color-chart-average);
+}
+
+.answer-timing-active-line {
+  stroke: var(--color-text-muted);
+  stroke-dasharray: 3 3;
+  stroke-width: 1;
+}
+
+.answer-timing-hit-areas {
+  position: absolute;
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+}
+
+.answer-timing-hit-area {
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: crosshair;
+}
+
+.answer-timing-hit-area:disabled {
+  cursor: default;
+}
+
+.answer-timing-hit-area:focus-visible {
+  outline: 1px solid var(--color-primary);
+  outline-offset: -1px;
+}
+
+.answer-timing-tooltip {
+  position: absolute;
+  top: 8px;
+  z-index: 2;
+  box-sizing: border-box;
+  width: 176px;
+  max-width: 100%;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: 0 2px 8px var(--color-shadow);
+  text-align: left;
+  font-size: 12px;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+
+.answer-timing-tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.answer-timing-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.answer-timing-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.answer-timing-legend-line {
+  display: inline-block;
+  width: 18px;
+  border-top: 2px solid;
+}
+
+.answer-timing-legend-line--personal {
+  border-color: var(--color-chart-highlight);
+}
+
+.answer-timing-legend-line--average {
+  border-color: var(--color-chart-average);
+  border-top-style: dashed;
+}
+
+.answer-timing-note {
+  margin: 8px 0 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}

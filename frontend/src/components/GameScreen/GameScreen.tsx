@@ -5,6 +5,7 @@ import type { SessionProgressResponse } from '../../types/api'
 import type { HistorySession } from '../../types/history'
 import { useGameSession } from '../../hooks/useGameSession'
 import { useGameStatistics } from '../../hooks/useGameStatistics'
+import { useStartCountdown } from '../../hooks/useStartCountdown'
 import AnswerInput from '../AnswerInput/AnswerInput'
 import AnswerFeedback from '../AnswerFeedback/AnswerFeedback'
 import type { AnswerFeedbackData } from '../AnswerFeedback/AnswerFeedback'
@@ -52,6 +53,7 @@ function GameScreen({
     isFinished,
     isUnavailable,
     isBusy,
+    isQueueFull,
     pendingAction,
     requiresRecovery,
     errorMessage,
@@ -59,14 +61,21 @@ function GameScreen({
     submitAnswer,
     giveUp,
     recoverSession
-} = useGameSession({
-  sessionKey,
-  challengeNumber: challenge.number,
-  startedAt,
-  expiresAt,
-  initialProgress,
-  historySession
-})
+  } = useGameSession({
+    sessionKey,
+    challengeNumber: challenge.number,
+    startedAt,
+    expiresAt,
+    initialProgress,
+    historySession
+  })
+
+  const countdown = useStartCountdown(startedAt)
+
+  const isStarting =
+    countdown > 0 &&
+    !isFinished &&
+    !isUnavailable
 
   const {
     state: statisticsState,
@@ -92,6 +101,16 @@ function GameScreen({
 
   const inputRef = useRef<HTMLInputElement>(null)
   const resultsButtonRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!isStarting && !isFinished && !isUnavailable) {
+      inputRef.current?.focus()
+    }
+  }, [
+    isStarting,
+    isFinished,
+    isUnavailable
+  ])
 
   useEffect(() => {
     if (
@@ -131,46 +150,55 @@ function GameScreen({
 
   async function handleSubmit() {
     if (
+      isStarting ||
       isFinished ||
       isUnavailable ||
-      isBusy ||
+      isQueueFull ||
       requiresRecovery ||
+      pendingAction === 'give-up' ||
+      pendingAction === 'recover' ||
       !answer.trim() ||
       giveUpVisibility !== 'closed'
     ) {
       return
     }
 
-    setFeedback(null)
+    const submittedAnswer = answer.trim()
 
-    const result = await submitAnswer(answer)
+    const submission = submitAnswer(submittedAnswer)
 
-    if (result === null) {
-      inputRef.current?.focus()
+    if (submission === null) {
       return
     }
 
-    const status = result.status
+    // Clear the input immediately after accepting the
+    // submission into the queue.
+    clearAnswer()
 
-    if (status === 'closed') {
-      clearAnswer()
+    const result = await submission
+
+    if (
+      result === null ||
+      result.status === 'closed'
+    ) {
+      return
+    }
+
+    if (result.sessionStatus !== 'active') {
+      setAnswer('')
       return
     }
 
     setFeedback(previous => ({
-      status,
-      submissionId: (previous?.submissionId ?? 0) + 1
+      status: result.status as AnswerFeedbackData['status'],
+      submissionId: (previous?.submissionId ?? 0) + 1,
+      answer: submittedAnswer
     }))
-
-    if (status === 'correct' || status === 'duplicate') {
-      clearAnswer()
-    } else {
-      inputRef.current?.focus()
-    }
   }
 
   function handleGiveUp() {
     if (
+      isStarting ||
       isFinished ||
       isUnavailable ||
       isBusy ||
@@ -193,6 +221,7 @@ function GameScreen({
 
   async function handleConfirmGiveUp() {
     if (
+      isStarting ||
       isFinished ||
       isUnavailable ||
       isBusy ||
@@ -231,24 +260,38 @@ function GameScreen({
     <main className="game-screen">
       <section className="game-prompt">
         <p className="prompt-label">Name {targetCount}</p>
-        <h2>{challenge.prompt}</h2>
+        <h2>{isStarting ? 'Get ready!' : challenge.prompt}</h2>
       </section>
 
-      {!hideTimer && !isUnavailable && (
+      {isStarting ? (
+        <div
+          className="game-timer"
+          role="status"
+          aria-label="Starting countdown"
+        >
+          {countdown}
+        </div>
+      ) : !hideTimer && !isUnavailable ? (
         <GameTimer
           displayStartedAt={displayStartedAt}
-          finishedElapsedTimeMs={gameResult?.elapsedTimeMs ?? null}
+          finishedElapsedTimeMs={
+            gameResult?.elapsedTimeMs ?? null
+          }
         />
-      )}
+      ) : null}
 
       <AnswerInput
         value={answer}
         disabled={
+          isStarting ||
           isFinished ||
           isUnavailable ||
-          requiresRecovery
+          requiresRecovery ||
+          pendingAction === 'give-up' ||
+          pendingAction === 'recover'
         }
         isBusy={isBusy}
+        submitDisabled={isQueueFull}
         inputRef={inputRef}
         onChange={setAnswer}
         onClear={clearAnswer}
@@ -259,6 +302,12 @@ function GameScreen({
         feedback={isFinished || isUnavailable ? null : feedback}
         isSubmitting={pendingAction === 'submit'}
       />
+
+      {isQueueFull && !isFinished && (
+        <p className="game-request-status" role="status">
+          Answer queue full. Waiting for the server...
+        </p>
+      )}
 
       {pendingAction !== null &&
         pendingAction !== 'submit' && (
@@ -343,7 +392,7 @@ function GameScreen({
             disabled={resultsVisibility === 'pending'}
             onClick={() => setResultsVisibility('open')}
           >
-            View results
+            View Results
           </button>
         </div>
       ) : !isUnavailable ? (
@@ -351,6 +400,7 @@ function GameScreen({
           type="button"
           className="give-up-button"
           disabled={
+            isStarting ||
             isBusy ||
             isUnavailable ||
             requiresRecovery ||

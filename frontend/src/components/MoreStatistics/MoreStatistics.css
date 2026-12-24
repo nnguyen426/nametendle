@@ -1,0 +1,126 @@
+.more-statistics {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.more-statistics-description,
+.more-statistics-tabs {
+  flex-shrink: 0;
+}
+
+.more-statistics-description {
+  margin: 6px 0 14px;
+  color: var(--color-text-muted);
+  text-align: center;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.more-statistics-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 4px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.more-statistics-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 4px;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition:
+    background-color var(--duration-fast) var(--easing-standard),
+    border-color var(--duration-fast) var(--easing-standard),
+    color var(--duration-fast) var(--easing-standard);
+}
+
+.more-statistics-tab:hover:not([aria-selected='true']) {
+  background: var(--color-surface-hover);
+}
+
+.more-statistics-tab[aria-selected='true'] {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.more-statistics-tab:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.more-statistics-panel {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable both-edges;
+}
+
+.more-statistics-panel[hidden] {
+  display: none;
+}
+
+.more-statistics-panel:not([hidden]) {
+  animation: statistics-panel-enter
+    var(--duration-fast) ease-out;
+}
+
+@keyframes statistics-panel-enter {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.more-statistics-placeholder {
+  margin: 24px 0;
+  color: var(--color-text-muted);
+  text-align: center;
+  font-size: 14px;
+}
+
+.more-statistics-actions {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+@media (max-width: 420px) {
+  .more-statistics-tab {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .more-statistics-tab {
+    transition: none;
+  }
+
+  .more-statistics-panel:not([hidden]) {
+    animation: none;
+  }
+}

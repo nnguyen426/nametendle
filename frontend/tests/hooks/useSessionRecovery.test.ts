@@ -214,4 +214,31 @@ describe('useSessionRecovery', () => {
     expect(recordProgressMock)
       .not.toHaveBeenCalled()
   })
+
+  it('recovers a session before its scheduled starting time', async () => {
+    vi.spyOn(performance, 'now')
+      .mockReturnValue(100_000)
+
+    const session = createSessionResponse(0, {
+      startedAt: '2026-12-09T12:00:03Z',
+      timing: {
+        requestReceivedAt: '2026-12-09T12:00:01Z',
+        responseCreatedAt: '2026-12-09T12:00:01Z'
+      }
+    })
+
+    getSessionMock.mockResolvedValue(session)
+
+    const { result } = renderHook(() =>
+      useSessionRecovery()
+    )
+
+    await waitFor(() => {
+      expect(result.current.state).toEqual({
+        status: 'ready',
+        session,
+        displayStartedAt: 102_000
+      })
+    })
+  })
 })

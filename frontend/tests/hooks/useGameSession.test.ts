@@ -31,6 +31,10 @@ import {
 import {
   createDeferredPromise
 } from '../fixtures/deferredPromise'
+import {
+  MAX_PENDING_ANSWERS,
+  MAX_CONCURRENT_SUBMISSIONS
+} from '../../src/utils/answerSubmissionQueue'
 
 vi.mock('../../src/api/nameTendleApi', () => ({
   submitAnswer: vi.fn(),
@@ -102,6 +106,16 @@ function createSubmission(
     ...createSessionResponse(count, overrides),
     status
   }
+}
+
+function requireSubmission(
+  submission: Promise<SubmitAnswerResponse | null> | null,
+): Promise<SubmitAnswerResponse | null> {
+  if (submission === null) {
+    throw new Error('Expected the answer to be queued.')
+  }
+
+  return submission
 }
 
 describe('useGameSession initialization', () => {
@@ -440,68 +454,274 @@ describe('useGameSession gameplay operations', () => {
     )
   })
 
-  it('prevents overlapping submissions and give-up requests', async () => {
-    const request =
+  it('allows overlapping submissions without reverting newer progress', async () => {
+    const firstRequest =
       createDeferredPromise<SubmitAnswerResponse>()
 
-    submitAnswerMock.mockReturnValue(request.promise)
+    const secondRequest =
+      createDeferredPromise<SubmitAnswerResponse>()
+
+    submitAnswerMock
+      .mockReturnValueOnce(firstRequest.promise)
+      .mockReturnValueOnce(secondRequest.promise)
 
     const { result } = renderSession()
 
-    let operation!: Promise<SubmitAnswerResponse | null>
+    let firstOperation!: Promise<SubmitAnswerResponse | null>
+    let secondOperation!: Promise<SubmitAnswerResponse | null>
 
     act(() => {
-      operation = result.current.submitAnswer('Piano')
+      firstOperation = requireSubmission(
+        result.current.submitAnswer('Piano')
+      )
+
+      secondOperation = requireSubmission(
+        result.current.submitAnswer('Guitar')
+      )
     })
+
+    expect(submitAnswerMock).toHaveBeenCalledTimes(2)
 
     expect(result.current.isBusy).toBe(true)
 
     expect(result.current.pendingAction)
       .toBe('submit')
 
-    await act(async () => {
-      expect(
-        await result.current.submitAnswer('Guitar')
-      ).toBeNull()
+    expect(result.current.pendingSubmissionCount)
+      .toBe(2)
 
+    // Giving up is blocked while answers are pending.
+    await act(async () => {
       expect(
         await result.current.giveUp()
       ).toBeNull()
     })
 
-    expect(submitAnswerMock)
-      .toHaveBeenCalledOnce()
+    expect(giveUpMock).not.toHaveBeenCalled()
 
-    expect(giveUpMock)
-      .not.toHaveBeenCalled()
+    const firstResponse = createSubmission(1)
+    const secondResponse = createSubmission(2)
 
-    const response = createSubmission(1)
-
+    // The newer response arrives before the older response.
     await act(async () => {
-      request.resolve(response)
+      secondRequest.resolve(secondResponse)
 
-      expect(await operation).toEqual(response)
+      expect(await secondOperation)
+        .toEqual(secondResponse)
     })
+
+    expect(result.current.acceptedAnswers)
+      .toEqual(secondResponse.acceptedAnswers)
+
+    expect(result.current.isBusy).toBe(true)
+
+    expect(result.current.pendingSubmissionCount)
+      .toBe(1)
+
+    // The older response must not overwrite newer progress.
+    await act(async () => {
+      firstRequest.resolve(firstResponse)
+
+      expect(await firstOperation)
+        .toEqual(firstResponse)
+    })
+
+    expect(result.current.acceptedAnswers)
+      .toEqual(secondResponse.acceptedAnswers)
 
     expect(result.current.isBusy).toBe(false)
     expect(result.current.pendingAction).toBeNull()
 
-    expect(result.current.acceptedAnswers)
-      .toHaveLength(1)
+    expect(result.current.pendingSubmissionCount)
+      .toBe(0)
+  })
 
-    submitAnswerMock.mockResolvedValue(
-      createSubmission(2)
+  it('limits concurrent requests and resumes queued submissions as capacity becomes available', async () => {
+    const requests = Array.from(
+      { length: MAX_PENDING_ANSWERS },
+      () => createDeferredPromise<SubmitAnswerResponse>()
     )
 
+    for (const request of requests) {
+      submitAnswerMock.mockReturnValueOnce(request.promise)
+    }
+
+    const { result } = renderSession()
+
+    const operations: Promise<SubmitAnswerResponse | null>[] = []
+
+    act(() => {
+      for (let index = 0; index < MAX_PENDING_ANSWERS; index++) {
+        operations.push(
+          requireSubmission(
+            result.current.submitAnswer(`Answer ${index + 1}`)
+          )
+        )
+      }
+    })
+
+    expect(result.current.pendingSubmissionCount)
+      .toBe(MAX_PENDING_ANSWERS)
+
+    expect(result.current.isQueueFull).toBe(true)
+
+    expect(submitAnswerMock)
+      .toHaveBeenCalledTimes(MAX_CONCURRENT_SUBMISSIONS)
+
+    act(() => {
+      expect(
+        result.current.submitAnswer('Extra answer')
+      ).toBeNull()
+    })
+
+    // Return incorrect responses to avoid completing the game.
+    const response = createSubmission(0, 'incorrect')
+
     await act(async () => {
-      await result.current.submitAnswer('Guitar')
+      requests[0].resolve(response)
+      await operations[0]
+    })
+
+    expect(result.current.isQueueFull).toBe(false)
+
+    expect(result.current.pendingSubmissionCount)
+      .toBe(MAX_PENDING_ANSWERS - 1)
+
+    expect(submitAnswerMock)
+      .toHaveBeenCalledTimes(MAX_CONCURRENT_SUBMISSIONS + 1)
+
+    // Drain the remaining requests.
+    await act(async () => {
+      for (const request of requests.slice(1)) {
+        request.resolve(response)
+      }
+
+      await Promise.all(operations)
     })
 
     expect(submitAnswerMock)
-      .toHaveBeenCalledTimes(2)
+      .toHaveBeenCalledTimes(MAX_PENDING_ANSWERS)
+
+    expect(result.current.pendingSubmissionCount).toBe(0)
+    expect(result.current.isQueueFull).toBe(false)
+    expect(result.current.isBusy).toBe(false)
+  })
+
+  it('cancels waiting submissions after completion and ignores older responses', async () => {
+    const requests = Array.from(
+      { length: MAX_CONCURRENT_SUBMISSIONS },
+      () => createDeferredPromise<SubmitAnswerResponse>()
+    )
+
+    for (const request of requests) {
+      submitAnswerMock.mockReturnValueOnce(request.promise)
+    }
+
+    const { result } = renderSession(
+      createSessionResponse(9)
+    )
+
+    const operations: Promise<SubmitAnswerResponse | null>[] = []
+
+    act(() => {
+      for (
+        let index = 0;
+        index < MAX_CONCURRENT_SUBMISSIONS + 1;
+        index++
+      ) {
+        operations.push(
+          requireSubmission(
+            result.current.submitAnswer(`Guess ${index + 1}`)
+          )
+        )
+      }
+    })
+
+    expect(submitAnswerMock)
+      .toHaveBeenCalledTimes(MAX_CONCURRENT_SUBMISSIONS)
+
+    const completed = createSubmission(10)
+
+    await act(async () => {
+      requests[0].resolve(completed)
+      await operations[0]
+    })
+
+    expect(result.current.isFinished).toBe(true)
+
+    expect(result.current.gameResult?.status)
+      .toBe('completed')
 
     expect(result.current.acceptedAnswers)
-      .toHaveLength(2)
+      .toHaveLength(10)
+
+    // The unsent submission should have been cancelled.
+    expect(result.current.pendingSubmissionCount)
+      .toBe(MAX_CONCURRENT_SUBMISSIONS - 1)
+
+    expect(
+      await operations[MAX_CONCURRENT_SUBMISSIONS]
+    ).toBeNull()
+
+    // Older responses arrive after successful completion.
+    await act(async () => {
+      for (const request of requests.slice(1)) {
+        request.resolve(createSubmission(9, 'incorrect'))
+      }
+
+      await Promise.all(operations)
+    })
+
+    expect(result.current.isFinished).toBe(true)
+
+    expect(result.current.acceptedAnswers)
+      .toHaveLength(10)
+
+    expect(result.current.pendingSubmissionCount).toBe(0)
+
+    expect(submitAnswerMock)
+      .toHaveBeenCalledTimes(MAX_CONCURRENT_SUBMISSIONS)
+  })
+
+  it('prevents gameplay until the scheduled starting time', async () => {
+    vi.mocked(performance.now)
+      .mockReturnValue(STARTED_AT - 1000)
+
+    const { result } = renderSession()
+
+    act(() => {
+      expect(
+        result.current.submitAnswer('Piano')
+      ).toBeNull()
+    })
+
+    await act(async () => {
+      expect(
+        await result.current.giveUp()
+      ).toBeNull()
+    })
+
+    expect(submitAnswerMock).not.toHaveBeenCalled()
+    expect(giveUpMock).not.toHaveBeenCalled()
+
+    // The scheduled starting time has been reached.
+    vi.mocked(performance.now)
+      .mockReturnValue(STARTED_AT)
+
+    submitAnswerMock.mockResolvedValue(
+      createSubmission(1)
+    )
+
+    await act(async () => {
+      await requireSubmission(
+        result.current.submitAnswer('Piano')
+      )
+    })
+
+    expect(submitAnswerMock).toHaveBeenCalledOnce()
+
+    expect(result.current.acceptedAnswers)
+      .toHaveLength(1)
   })
 })
 
@@ -594,8 +814,12 @@ describe('useGameSession error handling and recovery', () => {
       ).toBeNull()
     })
 
-    expect(result.current.errorMessage).toBe(
+    expect(result.current.errorMessage).toContain(
       'The request was rejected. Please try again.'
+    )
+
+    expect(result.current.errorMessage).toContain(
+      '"Piano"'
     )
 
     expect(result.current.requiresRecovery).toBe(false)
@@ -640,7 +864,9 @@ describe('useGameSession error handling and recovery', () => {
     let operation!: Promise<SubmitAnswerResponse | null>
 
     await act(async () => {
-      operation = result.current.submitAnswer('Piano')
+      operation = requireSubmission(
+        result.current.submitAnswer('Piano'),
+      )
     })
 
     expect(result.current.pendingAction)
@@ -675,7 +901,7 @@ describe('useGameSession error handling and recovery', () => {
 
     expect(result.current.recoveryNotice).toBe(
       'Game progress refreshed. ' +
-      'You can retry your last action if needed.'
+      'Unconfirmed: "Piano". Retry if needed.'
     )
 
     expect(recordProgressMock).toHaveBeenCalledWith(
@@ -867,6 +1093,73 @@ describe('useGameSession error handling and recovery', () => {
     expect(result.current.requiresRecovery).toBe(false)
     expect(result.current.errorMessage).toBeNull()
   })
+
+  it('waits for outstanding submissions before recovering progress', async () => {
+    const firstRequest =
+      createDeferredPromise<SubmitAnswerResponse>()
+
+    const secondRequest =
+      createDeferredPromise<SubmitAnswerResponse>()
+
+    const recovery =
+      createDeferredPromise<GameSessionResponse>()
+
+    submitAnswerMock
+      .mockReturnValueOnce(firstRequest.promise)
+      .mockReturnValueOnce(secondRequest.promise)
+
+    getSessionMock.mockReturnValue(recovery.promise)
+
+    const { result } = renderSession()
+
+    let firstOperation!: Promise<SubmitAnswerResponse | null>
+    let secondOperation!: Promise<SubmitAnswerResponse | null>
+
+    act(() => {
+      firstOperation = requireSubmission(
+        result.current.submitAnswer('Piano')
+      )
+
+      secondOperation = requireSubmission(
+        result.current.submitAnswer('Guitar')
+      )
+    })
+
+    // The first response is lost.
+    await act(async () => {
+      firstRequest.reject(
+        new TypeError('Failed to fetch')
+      )
+    })
+
+    expect(result.current.requiresRecovery).toBe(true)
+
+    // Recovery must wait for the other request.
+    expect(getSessionMock).not.toHaveBeenCalled()
+
+    await act(async () => {
+      secondRequest.resolve(createSubmission(2))
+      await secondOperation
+    })
+
+    expect(getSessionMock).toHaveBeenCalledOnce()
+
+    expect(result.current.pendingAction)
+      .toBe('recover')
+
+    await act(async () => {
+      recovery.resolve(createSessionResponse(2))
+
+      expect(await firstOperation).toBeNull()
+    })
+
+    expect(result.current.acceptedAnswers)
+      .toHaveLength(2)
+
+    expect(result.current.requiresRecovery).toBe(false)
+    expect(result.current.isBusy).toBe(false)
+    expect(result.current.pendingSubmissionCount).toBe(0)
+  })
 })
 
 describe('useGameSession expiration', () => {
@@ -886,8 +1179,9 @@ describe('useGameSession expiration', () => {
       Promise<SubmitAnswerResponse | null>
 
     act(() => {
-      submission =
+      submission = requireSubmission(
         result.current.submitAnswer('Answer 10')
+      )
     })
 
     expect(result.current.isBusy).toBe(true)
@@ -942,8 +1236,9 @@ describe('useGameSession timer synchronization', () => {
       Promise<SubmitAnswerResponse | null>
 
     act(() => {
-      submission =
-        result.current.submitAnswer('Piano')
+      submission = requireSubmission(
+        result.current.submitAnswer('Answer 10')
+      )
     })
 
     expect(result.current.isBusy).toBe(true)
@@ -988,8 +1283,12 @@ describe('useGameSession rate limiting', () => {
       ).toBeNull()
     })
 
-    expect(result.current.errorMessage).toBe(
+    expect(result.current.errorMessage).toContain(
       'Too many requests. Please wait a moment and try again.'
+    )
+
+    expect(result.current.errorMessage).toContain(
+      '"Piano"'
     )
 
     expect(result.current.isBusy).toBe(false)

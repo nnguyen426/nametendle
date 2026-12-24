@@ -4,9 +4,11 @@ import { formatElapsedTime } from '../../utils/formatElapsedTime'
 import { formatShareResults } from '../../utils/formatShareResults'
 import { copyToClipboard } from '../../utils/copyToClipboard'
 import type { GameStatisticsState } from '../../hooks/useGameStatistics'
+import { useGameStreaks } from '../../hooks/useGameStreaks'
 import Modal from '../Modal/Modal'
 import CompletionTimeChart from '../CompletionTimeChart/CompletionTimeChart'
-import DailyStatistics from '../DailyStatistics/DailyStatistics'
+import MoreStatistics from '../MoreStatistics/MoreStatistics'
+import StatisticsIcon from '../StatisticsIcon/StatisticsIcon'
 import './GameResults.css'
 
 interface GameResultsProps {
@@ -36,6 +38,9 @@ function GameResults({
   onClose,
   onAfterClose
 }: GameResultsProps) {
+
+  const streaks = useGameStreaks()
+
   const {
     status,
     targetCount,
@@ -118,7 +123,7 @@ function GameResults({
       viewKey={view}
       title={
         visibleStatistics !== null
-          ? 'Daily statistics'
+          ? 'More statistics'
           : isCompleted
             ? 'Great job!'
             : 'Nice try!'
@@ -137,7 +142,7 @@ function GameResults({
       onAfterClose={handleAfterClose}
     >
       {visibleStatistics !== null ? (
-        <DailyStatistics
+        <MoreStatistics
           prompt={prompt}
           statistics={visibleStatistics}
           onBack={() => setView('results')}
@@ -149,134 +154,175 @@ function GameResults({
             isHardMode ? ' game-results--hard' : ''
           }`}
         >
-          <p className="results-description">
-            {isCompleted
-              ? "You've completed today's NameTendle!"
-              : `You found ${correctCount} out of ${targetCount} answers.`}
-          </p>
+          <div className="results-body">
 
-          <span className="results-difficulty">
-            {difficulty}
-          </span>
+            <p className="results-description">
+              {isCompleted
+                ? "You've completed today's NameTendle!"
+                : `You found ${correctCount} out of ${targetCount} answers.`}
+            </p>
 
-          <section className="results-time">
-            <span className="results-stat-label">
-              {isCompleted ? 'Completion time' : 'Time played'}
+            <span className="results-difficulty">
+              {difficulty}
             </span>
 
-            <strong className="results-time-value">
-              {formatElapsedTime(elapsedTimeMs)}
-            </strong>
-          </section>
+            <section className="results-time">
+              <span className="results-stat-label">
+                {isCompleted ? 'Completion time' : 'Time played'}
+              </span>
 
-          <section
-            className="results-comparison"
-            aria-labelledby="results-comparison-title"
-          >
-            <h3
-              id="results-comparison-title"
-              className="results-comparison-title"
+              <strong className="results-time-value">
+                {formatElapsedTime(elapsedTimeMs)}
+              </strong>
+            </section>
+
+            <section
+              className="results-streaks"
+              aria-label="Daily streaks"
+              aria-live="polite"
             >
-              Today's completion times
-            </h3>
+              <div className="results-streak">
+                <strong className="results-streak-value">
+                  <span aria-hidden="true">🔥</span>
+                  {streaks?.currentStreak ?? '—'}
+                </strong>
 
-            {isHardMode && (
-              <>
-                <div
-                  className="results-chart-selector"
-                  role="group"
-                  aria-label="Comparison difficulty"
-                >
-                  <button
-                    type="button"
-                    className="results-chart-option"
-                    aria-pressed={chartMode === 'normal'}
-                    onClick={() => setChartMode('normal')}
-                  >
-                    Normal (10)
-                  </button>
-
-                  <button
-                    type="button"
-                    className="results-chart-option"
-                    aria-pressed={chartMode === 'hard'}
-                    onClick={() => setChartMode('hard')}
-                  >
-                    Hard (20)
-                  </button>
-                </div>
-
-                <div
-                  className="results-chart-time"
-                  aria-live="polite"
-                >
-                  <span className="results-stat-label">
-                    Your {chartMode} mode time
-                  </span>
-
-                  <strong className="results-chart-time-value">
-                    {selectedCompletionTimeMs !== null
-                      ? formatElapsedTime(selectedCompletionTimeMs)
-                      : 'Not completed'}
-                  </strong>
-                </div>
-              </>
-            )}
-
-            {histogram !== null ? (
-              <>
-                <CompletionTimeChart
-                  counts={histogram.counts}
-                  bucketSizeMs={histogram.bucketSizeMs}
-                  unfinishedCount={histogram.unfinishedCount}
-                  elapsedTimeMs={selectedCompletionTimeMs}
-                />
-
-                <div className="results-statistics-summary">
-                  <span>
-                    {histogram.completedCount.toLocaleString()} completed
-                    {' · '}
-                    {histogram.unfinishedCount.toLocaleString()} unfinished
-                  </span>
-
-                  <span>
-                    Completion rate:{' '}
-                    {histogram.completionRatePercent === null
-                      ? '—'
-                      : `${histogram.completionRatePercent.toFixed(1)}%`}
-                  </span>
-                </div>
-              </>
-            ) : statisticsState.status === 'error' ? (
-              <div className="results-statistics-state">
-                <p
-                  className="results-statistics-error"
-                  role="alert"
-                >
-                  {statisticsState.message}
-                </p>
-
-                {statisticsState.canRetry && (
-                  <button
-                    type="button"
-                    className="button button--secondary button--pressable"
-                    onClick={onRetryStatistics}
-                  >
-                    Retry statistics
-                  </button>
-                )}
+                <span className="results-stat-label">
+                  Current streak
+                </span>
               </div>
-            ) : (
-              <div
-                className="results-statistics-state"
-                role="status"
+
+              <div className="results-streak">
+                <strong className="results-streak-value">
+                  <span aria-hidden="true">🏆</span>
+                  {streaks?.highestStreak ?? '—'}
+                </strong>
+
+                <span className="results-stat-label">
+                  Best streak
+                </span>
+              </div>
+            </section>
+
+            <section
+              className="results-comparison"
+              aria-labelledby="results-comparison-title"
+            >
+              <h3
+                id="results-comparison-title"
+                className="results-comparison-title"
               >
-                Loading statistics...
-              </div>
-            )}
-          </section>
+                Today's completion times
+              </h3>
+
+              {isHardMode && (
+                <>
+                  <div
+                    className="results-chart-selector"
+                    role="group"
+                    aria-label="Comparison difficulty"
+                  >
+                    <button
+                      type="button"
+                      className="results-chart-option"
+                      aria-pressed={chartMode === 'normal'}
+                      onClick={() => setChartMode('normal')}
+                    >
+                      Normal (10)
+                    </button>
+
+                    <button
+                      type="button"
+                      className="results-chart-option"
+                      aria-pressed={chartMode === 'hard'}
+                      onClick={() => setChartMode('hard')}
+                    >
+                      Hard (20)
+                    </button>
+                  </div>
+
+                  <div
+                    className="results-chart-time"
+                    aria-live="polite"
+                  >
+                    <span className="results-stat-label">
+                      Your {chartMode} mode time
+                    </span>
+
+                    <strong className="results-chart-time-value">
+                      {selectedCompletionTimeMs !== null
+                        ? formatElapsedTime(selectedCompletionTimeMs)
+                        : 'Not completed'}
+                    </strong>
+                  </div>
+                </>
+              )}
+
+              {histogram !== null ? (
+                <>
+                  <CompletionTimeChart
+                    counts={histogram.counts}
+                    bucketSizeMs={histogram.bucketSizeMs}
+                    unfinishedCount={histogram.unfinishedCount}
+                    elapsedTimeMs={selectedCompletionTimeMs}
+                  />
+
+                  <div className="results-statistics-summary">
+                    <span>
+                      {histogram.completedCount.toLocaleString()} completed
+                      {' · '}
+                      {histogram.unfinishedCount.toLocaleString()} unfinished
+                    </span>
+
+                    <span>
+                      Completion rate:{' '}
+                      {histogram.completionRatePercent === null
+                        ? '—'
+                        : `${histogram.completionRatePercent.toFixed(1)}%`}
+                    </span>
+                  </div>
+                </>
+              ) : statisticsState.status === 'error' ? (
+                <div className="results-statistics-state">
+                  <p
+                    className="results-statistics-error"
+                    role="alert"
+                  >
+                    {statisticsState.message}
+                  </p>
+
+                  {statisticsState.canRetry && (
+                    <button
+                      type="button"
+                      className="button button--secondary button--pressable"
+                      onClick={onRetryStatistics}
+                    >
+                      Retry Statistics
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div
+                  className="results-statistics-state"
+                  role="status"
+                >
+                  Loading statistics...
+                </div>
+              )}
+            </section>
+          </div>
 
           <div className="results-actions">
+            <button
+              type="button"
+              className="button button--primary button--full-width button--pressable results-compare"
+              disabled={statisticsState.status !== 'ready'}
+              onClick={() => setView('statistics')}
+            >
+              <StatisticsIcon variant="line" size={18} />
+              Compare Your Results
+            </button>
+
             <button
               type="button"
               className="button button--secondary button--full-width button--pressable"
@@ -289,24 +335,15 @@ function GameResults({
                   ? 'Copied!'
                   : copyStatus === 'error'
                     ? 'Copy failed — retry'
-                    : 'Share results'}
+                    : 'Share Results'}
             </button>
 
             <button
               type="button"
               className="button button--secondary button--full-width button--pressable"
-              disabled={statisticsState.status !== 'ready'}
-              onClick={() => setView('statistics')}
-            >
-              More statistics
-            </button>
-
-            <button
-              type="button"
-              className="button button--primary button--full-width button--pressable results-view-answers"
               onClick={onClose}
             >
-              View answers
+              View Answers
             </button>
           </div>
         </div>

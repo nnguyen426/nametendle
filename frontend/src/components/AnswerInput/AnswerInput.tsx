@@ -7,6 +7,7 @@ interface AnswerInputProps {
   value: string
   disabled: boolean
   isBusy: boolean
+  submitDisabled?: boolean
   inputRef: RefObject<HTMLInputElement | null>
   onChange: (value: string) => void
   onClear: () => void
@@ -17,6 +18,7 @@ function AnswerInput({
   value,
   disabled,
   isBusy,
+  submitDisabled = false,
   inputRef,
   onChange,
   onClear,
@@ -29,7 +31,7 @@ function AnswerInput({
       onSubmit={(event) => {
         event.preventDefault()
 
-        if (disabled || isBusy || !value.trim()) {
+        if (disabled || submitDisabled || !value.trim()) {
           return
         }
 
@@ -49,7 +51,6 @@ function AnswerInput({
           spellCheck={false}
           maxLength={MAX_ANSWER_LENGTH}
           disabled={disabled}
-          readOnly={isBusy}
           autoFocus
         />
 
@@ -57,7 +58,7 @@ function AnswerInput({
           type="button"
           className="clear-button"
           onClick={onClear}
-          disabled={!value || disabled || isBusy}
+          disabled={!value || disabled}
           aria-label="Clear answer"
         >
           ×
@@ -67,7 +68,7 @@ function AnswerInput({
       <button
         type="submit"
         className="button button--primary button--pressable submit-button"
-        disabled={!value.trim() || disabled || isBusy}
+        disabled={!value.trim() || disabled || submitDisabled}
       >
         Submit
       </button>

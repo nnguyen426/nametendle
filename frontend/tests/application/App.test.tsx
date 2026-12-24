@@ -29,6 +29,7 @@ import type { TargetCount } from '../../src/types/game'
 import { createSessionResponse } from '../fixtures/sessionFixtures'
 import { createStatistics } from '../fixtures/statisticsFixtures'
 import { installDialogMocks } from '../mocks/dialogMocks'
+import { createDeferredPromise } from '../fixtures/deferredPromise'
 
 const HISTORY_KEY = 'nametendle:history:v1'
 
@@ -218,6 +219,9 @@ beforeEach(() => {
       case 'GET /api/sessions/statistics':
         return routes.statistics()
 
+      case 'GET /health':
+        return new Response('Healthy')
+
       default:
         throw new Error(
           `Unexpected request: ${method} ${url.pathname}`
@@ -360,7 +364,7 @@ describe('App gameplay', () => {
 
     await user.click(
       within(results).getByRole('button', {
-        name: 'View answers'
+        name: 'View Answers'
       })
     )
 
@@ -498,12 +502,14 @@ describe('App gameplay', () => {
     submitInput('Invalid answer')
 
     expect(
-      await screen.findByText('Answer not accepted.')
+      await screen.findByText(
+        '"Invalid answer" - Answer not accepted'
+      )
     ).toBeInTheDocument()
 
-    // Incorrect input remains available for correction.
+    // The input clears immediately so the player can continue.
     expect(answerInput())
-      .toHaveValue('Invalid answer')
+      .toHaveValue('')
 
     expect(
       screen.getByRole('progressbar')
@@ -524,7 +530,9 @@ describe('App gameplay', () => {
     submitInput('Answer 1')
 
     expect(
-      await screen.findByText('Already submitted!')
+      await screen.findByText(
+        '"Answer 1" - Already submitted'
+      )
     ).toBeInTheDocument()
 
     expect(answerInput()).toHaveValue('')
@@ -541,6 +549,69 @@ describe('App gameplay', () => {
 
     expect(readHistory().games[0].acceptedAnswers)
       .toEqual(['Answer 1'])
+  })
+
+  it('allows continued typing and submission while responses are pending', async () => {
+    const firstRequest =
+      createDeferredPromise<Response>()
+
+    const secondRequest =
+      createDeferredPromise<Response>()
+
+    routes.submit
+      .mockReturnValueOnce(firstRequest.promise)
+      .mockReturnValueOnce(secondRequest.promise)
+
+    await startNormalGame()
+
+    submitInput('Invalid answer')
+
+    expect(answerInput()).toHaveValue('')
+    expect(answerInput()).toBeEnabled()
+
+    // Submit another answer before the first response arrives.
+    submitInput('Answer 1')
+
+    expect(answerInput()).toHaveValue('')
+
+    expect(routes.submit).toHaveBeenCalledTimes(2)
+
+    // Begin typing a third answer.
+    fireEvent.change(answerInput(), {
+      target: {
+        value: 'Answer 2'
+      }
+    })
+
+    await act(async () => {
+      firstRequest.resolve(
+        json(createSubmission(0, 'incorrect'))
+      )
+    })
+
+    expect(
+      await screen.findByText(
+        '"Invalid answer" - Answer not accepted'
+      )
+    ).toBeInTheDocument()
+
+    expect(answerInput()).toHaveValue('Answer 2')
+
+    await act(async () => {
+      secondRequest.resolve(
+        json(createSubmission(1))
+      )
+    })
+
+    expect(
+      await screen.findByText('Correct!')
+    ).toBeInTheDocument()
+
+    expect(answerInput()).toHaveValue('Answer 2')
+
+    expect(
+      screen.getByRole('progressbar')
+    ).toHaveAttribute('aria-valuenow', '1')
   })
 
   it('allows cancelling a give-up request before confirming it', async () => {
@@ -623,6 +694,105 @@ describe('App gameplay', () => {
     expect(readHistory().currentStreak)
       .toBe(0)
   })
+
+  it('hides the prompt and disables gameplay until the countdown finishes', async () => {
+    vi.spyOn(performance, 'now')
+      .mockReturnValue(100_000)
+
+    routes.start.mockImplementation(async () =>
+      json(createStartResponse(10, {
+        startedAt: '2026-12-09T12:00:03Z',
+        timing: {
+          requestReceivedAt: '2026-12-09T12:00:00Z',
+          responseCreatedAt: '2026-12-09T12:00:00Z'
+        }
+      }))
+    )
+
+    render(<App />)
+
+    const startButton = await screen.findByRole(
+      'button',
+      { name: 'Start Game' }
+    )
+
+    await waitFor(() => {
+      expect(startButton).toBeEnabled()
+    })
+
+    fireEvent.click(startButton)
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Get ready!'
+      })
+    ).toBeInTheDocument()
+
+    const countdown = screen.getByRole('status', {
+      name: 'Starting countdown'
+    })
+
+    expect(countdown).toHaveTextContent('3')
+
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Musical Instruments'
+      })
+    ).not.toBeInTheDocument()
+
+    expect(answerInput()).toBeDisabled()
+
+    expect(
+      screen.getByRole('button', { name: 'Submit' })
+    ).toBeDisabled()
+
+    expect(
+      screen.getByRole('button', { name: 'Give up' })
+    ).toBeDisabled()
+
+    // Verify that the health check precedes session creation.
+    const requestPaths = fetchMock.mock.calls.map(
+      ([input]) => getRequestUrl(input).pathname
+    )
+
+    expect(requestPaths).toContain('/health')
+
+    expect(requestPaths.indexOf('/health'))
+      .toBeLessThan(requestPaths.indexOf('/api/sessions'))
+
+    vi.mocked(performance.now)
+      .mockReturnValue(101_100)
+
+    await waitFor(() => {
+      expect(countdown).toHaveTextContent('2')
+    })
+
+    vi.mocked(performance.now)
+      .mockReturnValue(102_100)
+
+    await waitFor(() => {
+      expect(countdown).toHaveTextContent('1')
+    })
+
+    // Reach the scheduled starting time.
+    vi.mocked(performance.now)
+      .mockReturnValue(103_000)
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Musical Instruments'
+      })
+    ).toBeInTheDocument()
+
+    expect(
+      screen.queryByRole('status', {
+        name: 'Starting countdown'
+      })
+    ).not.toBeInTheDocument()
+
+    expect(answerInput()).toBeEnabled()
+    expect(answerInput()).toHaveFocus()
+  })
 })
 
 describe('App session recovery', () => {
@@ -704,7 +874,7 @@ describe('App session recovery', () => {
 
     await user.click(
       screen.getByRole('button', {
-        name: 'View results'
+        name: 'View Results'
       })
     )
 
@@ -1021,7 +1191,7 @@ describe('App daily challenge lifecycle', () => {
 
     await user.click(
       within(results).getByRole('button', {
-        name: 'View answers'
+        name: 'View Answers'
       })
     )
 

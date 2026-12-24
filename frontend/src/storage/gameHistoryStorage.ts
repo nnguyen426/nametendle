@@ -13,6 +13,19 @@ import {
 const STORAGE_KEY = 'nametendle:history:v1'
 const LOCK_NAME = 'nametendle:game-history'
 
+const HISTORY_CHANGED_EVENT =
+  'nametendle:game-history-changed'
+
+type GameStreaks = Pick<
+  PersonalGameHistory,
+  'currentStreak' | 'highestStreak'
+>
+
+let cachedStreaks: GameStreaks = {
+  currentStreak: 0,
+  highestStreak: 0
+}
+
 function isObject(
   value: unknown
 ): value is Record<string, unknown> {
@@ -117,6 +130,68 @@ function isPersonalGameHistory(
   )
 }
 
+export function getGameStreaks(): GameStreaks | null {
+  const stored = readLocalStorage(
+    STORAGE_KEY,
+    isPersonalGameHistory
+  )
+
+  if (stored.status === 'unavailable') {
+    return null
+  }
+
+  const currentStreak =
+    stored.status === 'found'
+      ? stored.value.currentStreak
+      : 0
+
+  const highestStreak =
+    stored.status === 'found'
+      ? stored.value.highestStreak
+      : 0
+
+  if (
+    cachedStreaks.currentStreak !== currentStreak ||
+    cachedStreaks.highestStreak !== highestStreak
+  ) {
+    cachedStreaks = {
+      currentStreak,
+      highestStreak
+    }
+  }
+
+  return cachedStreaks
+}
+
+export function subscribeToGameHistory(
+  onChange: () => void
+): () => void {
+  function handleStorage(event: StorageEvent) {
+    if (
+      event.key === STORAGE_KEY ||
+      event.key === null
+    ) {
+      onChange()
+    }
+  }
+
+  window.addEventListener(
+    HISTORY_CHANGED_EVENT,
+    onChange
+  )
+
+  window.addEventListener('storage', handleStorage)
+
+  return () => {
+    window.removeEventListener(
+      HISTORY_CHANGED_EVENT,
+      onChange
+    )
+
+    window.removeEventListener('storage', handleStorage)
+  }
+}
+
 function shouldReplaceEntry(
   previous: GameHistoryEntry,
   next: GameHistoryEntry
@@ -200,10 +275,18 @@ async function updateGameHistory(
       games
     }
 
-    return writeLocalStorage(
+    const saved = writeLocalStorage(
       STORAGE_KEY,
       history
     )
+
+    if (saved) {
+      window.dispatchEvent(
+        new Event(HISTORY_CHANGED_EVENT)
+      )
+    }
+
+    return saved
   }
 
   try {

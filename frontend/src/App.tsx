@@ -9,7 +9,10 @@ import type {
   StartGameResponse,
   SessionProgressResponse
 } from './types/api'
-import { startGame } from './api/nameTendleApi'
+import {
+  startGame,
+  waitForServerReady
+} from './api/nameTendleApi'
 import { ApiError } from './api/ApiError'
 import { REQUEST_TIMEOUT_MS } from './api/apiConfig'
 import { useDailyChallenge } from './hooks/useDailyChallenge'
@@ -27,7 +30,9 @@ import GameHeader from './components/GameHeader/GameHeader'
 import HomeScreen from './components/HomeScreen/HomeScreen'
 import GameScreen from './components/GameScreen/GameScreen'
 import SiteFooter from './components/SiteFooter/SiteFooter'
-import { estimateDisplayStartedAt } from './utils/estimateDisplayStartedAt'
+import {
+  estimateScheduledDisplayStartedAt
+} from './utils/estimateScheduledDisplayStartedAt'
 import './App.css'
 
 interface GameSession {
@@ -107,12 +112,8 @@ function App() {
   }, [settings.darkMode])
 
   useEffect(() => {
-    if (challengeState.status === 'ready') {
-      void refreshGameHistory(
-        challengeState.challenge.scheduledDate
-      )
-    }
-  }, [challengeState])
+    void refreshGameHistory(localDate)
+  }, [localDate])
 
   const hasSession = session !== null
 
@@ -189,6 +190,10 @@ function App() {
       }
 
       const createSession = async () => {
+        await waitForServerReady(
+          AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+        )
+
         const requestStartedAt = performance.now()
 
         const response = await startGame(
@@ -200,8 +205,8 @@ function App() {
 
         return {
           response,
-          displayStartedAt: estimateDisplayStartedAt(
-            response.elapsedTimeMs,
+          displayStartedAt: estimateScheduledDisplayStartedAt(
+            response,
             requestStartedAt,
             responseReceivedAt
           )

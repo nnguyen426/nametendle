@@ -11,6 +11,8 @@ public static class StatisticsRules
     public const int HistogramBucketCount = 13;
     public const short OverflowBucketIndex = 12;
 
+    public const long MaximumEligibleAnswerIntervalMs = 600_000;
+
     public static int GetBucketSizeMs(short targetCount)
     {
         return targetCount switch

@@ -151,6 +151,56 @@ public class GameSessionServiceTests :
     }
 
     [Fact]
+    public async Task StartGameAsync_ScheduledStart_RejectsPrematureGameplay()
+    {
+        var createdAt = _clock.GetUtcNow();
+
+        var started = await StartAsync(
+            waitForStart: false);
+
+        Assert.Equal(
+            createdAt.AddSeconds(3),
+            started.StartedAt);
+
+        Assert.Equal(0L, started.ElapsedTimeMs);
+
+        var prematureSubmission = await WithServiceAsync(
+            service => service.SubmitAnswerAsync(
+                started.SessionId,
+                "Answer 01",
+                CancellationToken.None));
+
+        Assert.Equal(
+            SessionOperationOutcome.SessionNotStarted,
+            prematureSubmission.Outcome);
+
+        var prematureGiveUp = await WithServiceAsync(
+            service => service.GiveUpAsync(
+                started.SessionId,
+                CancellationToken.None));
+
+        Assert.Equal(
+            SessionOperationOutcome.SessionNotStarted,
+            prematureGiveUp.Outcome);
+
+        _clock.SetUtcNow(started.StartedAt);
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+
+        var submission = await SubmitAsync(
+            started.SessionId,
+            "Answer 01");
+
+        Assert.Equal("correct", submission.Status);
+        Assert.Equal(1, submission.CorrectCount);
+        Assert.Equal(2_000L, submission.ElapsedTimeMs);
+
+        Assert.Equal(
+            2_000L,
+            submission.AcceptedAnswers.Single().AcceptedElapsedTimeMs);
+    }
+
+    [Fact]
     public async Task SubmitAnswerAsync_ValidInvalidAndDuplicateInputs_UpdatesProgressCorrectly()
     {
         var started = await StartAsync();
@@ -202,6 +252,109 @@ public class GameSessionServiceTests :
 
         Assert.Empty(
             await dbContext.AnswerStatistics.ToListAsync());
+    }
+
+    [Fact]
+    public async Task SubmitAnswerAsync_RecordsIndividualAnswerTimings()
+    {
+        var started = await StartAsync();
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+
+        await SubmitAsync(
+            started.SessionId,
+            "Answer 01");
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        await SubmitAsync(
+            started.SessionId,
+            "Invalid answer");
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        await SubmitAsync(
+            started.SessionId,
+            "Answer 01");
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+
+        var response = await SubmitAsync(
+            started.SessionId,
+            "Answer 02");
+
+        Assert.Equal(2, response.CorrectCount);
+
+        Assert.Equal(
+            new long?[] { 2_000, 6_000 },
+            response.AcceptedAnswers
+                .Select(answer => answer.AcceptedElapsedTimeMs)
+                .ToArray());
+
+        var recovered = await WithServiceAsync(
+            service => service.GetSessionAsync(
+                started.SessionId,
+                CancellationToken.None));
+
+        Assert.NotNull(recovered.Response);
+
+        Assert.Equal(
+            response.AcceptedAnswers,
+            recovered.Response.AcceptedAnswers);
+    }
+
+    [Fact]
+    public async Task SubmitAnswerAsync_DatabaseLockDelay_DoesNotInflateCompletionTime()
+    {
+        var started = await StartAsync();
+
+        await SubmitRangeAsync(
+            started.SessionId,
+            1,
+            9);
+
+        await using var lockingContext =
+            _fixture.CreateDbContext();
+
+        await using var transaction =
+            await lockingContext.Database.BeginTransactionAsync();
+
+        // Acquire the session's row lock before submitting
+        // the final answer.
+        var lockedSessions = await lockingContext.GameSessions
+            .FromSql($"""
+                SELECT *
+                FROM game_sessions
+                WHERE id = {started.SessionId}
+                FOR UPDATE
+                """)
+            .ToListAsync();
+
+        Assert.Single(lockedSessions);
+
+        _clock.Advance(TimeSpan.FromSeconds(3));
+
+        var pendingSubmission = SubmitAsync(
+            started.SessionId,
+            "Answer 10");
+
+        // Simulate five additional seconds spent waiting
+        // for the database lock to be released.
+        _clock.Advance(TimeSpan.FromSeconds(5));
+
+        await transaction.CommitAsync();
+
+        var completed = await pendingSubmission;
+
+        Assert.Equal("completed", completed.SessionStatus);
+        Assert.Equal(10, completed.CorrectCount);
+
+        Assert.Equal(30_000L, completed.NormalCompletionTimeMs);
+        Assert.Equal(30_000L, completed.ElapsedTimeMs);
+
+        Assert.Equal(
+            30_000L,
+            completed.AcceptedAnswers.Last().AcceptedElapsedTimeMs);
     }
 
     [Fact]
@@ -561,6 +714,31 @@ public class GameSessionServiceTests :
 
         Assert.Empty(
             await dbContext.SessionAnswers.ToListAsync());
+
+        var answerTimings = await dbContext.AnswerTimingStatistics
+            .OrderBy(statistic => statistic.Position)
+            .ToListAsync();
+
+        Assert.Equal(10, answerTimings.Count);
+
+        // Both games contributed to the first three positions.
+        Assert.All(
+            answerTimings.Take(3),
+            timing =>
+            {
+                Assert.Equal(2L, timing.SampleCount);
+                Assert.Equal(6_000L, timing.TotalIntervalMs);
+            });
+
+        // Only the completed normal-mode game contributed
+        // to positions four through ten.
+        Assert.All(
+            answerTimings.Skip(3),
+            timing =>
+            {
+                Assert.Equal(1L, timing.SampleCount);
+                Assert.Equal(3_000L, timing.TotalIntervalMs);
+            });
 
         var outcomes =
             await dbContext.DailyOutcomeStatistics
@@ -1211,12 +1389,13 @@ public class GameSessionServiceTests :
         Assert.Equal(33.33m, hardOnlyAnswer.OverallPopularityPercent);
 
         // Rankings use the same finalized-session denominator.
-        var mostCommon = Assert.Single(
-            stats.MostCommonAnswers,
-            answer => answer.Name == "Answer 02");
+        Assert.Equal(5, stats.MostCommonAnswers.Count);
 
-        Assert.Equal(2L, mostCommon.OverallCount);
-        Assert.Equal(66.67m, mostCommon.OverallPopularityPercent);
+        Assert.All(stats.MostCommonAnswers, answer =>
+        {
+            Assert.Equal(2L, answer.OverallCount);
+            Assert.Equal(66.67m, answer.OverallPopularityPercent);
+        });
 
         var rareAnswer = Assert.Single(
             stats.RarestAnswers,
@@ -1238,6 +1417,132 @@ public class GameSessionServiceTests :
 
         Assert.Equal(2L, finalizedCounts[10]);
         Assert.Equal(1L, finalizedCounts[20]);
+    }
+
+    [Fact]
+    public async Task Statistics_AnswerTimings_CombineModesAndExcludeCurrentPlayer()
+    {
+        // Player A completes normal mode at three
+        // seconds per correct answer.
+        var first = await StartAsync();
+
+        await SubmitRangeAsync(
+            first.SessionId,
+            1,
+            10);
+
+        var initialStats = await GetStatisticsAsync(
+            first.SessionId);
+
+        Assert.Equal(20, initialStats.AnswerTimings.Count);
+
+        // No other players have played yet.
+        Assert.All(
+            initialStats.AnswerTimings,
+            timing =>
+            {
+                Assert.Null(timing.AverageIntervalMs);
+                Assert.Equal(0L, timing.OtherPlayerCount);
+            });
+
+        // Player B completes hard mode, with an
+        // excessively long interval before answer two.
+        var second = await StartAsync(20);
+
+        _clock.Advance(TimeSpan.FromSeconds(4));
+
+        await SubmitAsync(
+            second.SessionId,
+            AnswerText(1));
+
+        _clock.Advance(TimeSpan.FromMinutes(10));
+
+        await SubmitAsync(
+            second.SessionId,
+            AnswerText(2));
+
+        _clock.Advance(TimeSpan.FromSeconds(5));
+
+        await SubmitAsync(
+            second.SessionId,
+            AnswerText(3));
+
+        await SubmitRangeAsync(
+            second.SessionId,
+            4,
+            20);
+
+        // Player C gives up after two correct answers.
+        var third = await StartAsync();
+
+        _clock.Advance(TimeSpan.FromSeconds(7));
+
+        await SubmitAsync(
+            third.SessionId,
+            AnswerText(1));
+
+        _clock.Advance(TimeSpan.FromSeconds(6));
+
+        await SubmitAsync(
+            third.SessionId,
+            AnswerText(2));
+
+        await WithServiceAsync(
+            service => service.GiveUpAsync(
+                third.SessionId,
+                CancellationToken.None));
+
+        var stats = await GetStatisticsAsync(
+            first.SessionId);
+
+        Assert.Equal(20, stats.AnswerTimings.Count);
+
+        var answerOne = stats.AnswerTimings[0];
+
+        Assert.Equal("Answer 01", answerOne.PersonalAnswer);
+        Assert.Equal(3_000L, answerOne.PersonalIntervalMs);
+        Assert.Equal(5_500m, answerOne.AverageIntervalMs);
+        Assert.Equal(2L, answerOne.OtherPlayerCount);
+
+        // Player B's ten-minute interval is excluded.
+        var answerTwo = stats.AnswerTimings[1];
+
+        Assert.Equal(3_000L, answerTwo.PersonalIntervalMs);
+        Assert.Equal(6_000m, answerTwo.AverageIntervalMs);
+        Assert.Equal(1L, answerTwo.OtherPlayerCount);
+
+        // Subsequent eligible intervals still contribute.
+        Assert.Equal(
+            5_000m,
+            stats.AnswerTimings[2].AverageIntervalMs);
+
+        // A normal-mode player can still see the
+        // average for the later hard-mode answers.
+        var answerEleven = stats.AnswerTimings[10];
+
+        Assert.Null(answerEleven.PersonalAnswer);
+        Assert.Null(answerEleven.PersonalIntervalMs);
+        Assert.Equal(3_000m, answerEleven.AverageIntervalMs);
+        Assert.Equal(1L, answerEleven.OtherPlayerCount);
+
+        // The excluded interval remains available
+        // in Player B's personal data.
+        var hardStats = await GetStatisticsAsync(
+            second.SessionId);
+
+        var hardAnswerTwo = hardStats.AnswerTimings[1];
+
+        Assert.Equal(
+            600_000L,
+            hardAnswerTwo.PersonalIntervalMs);
+
+        Assert.Equal(
+            4_500m,
+            hardAnswerTwo.AverageIntervalMs);
+
+        Assert.Equal(
+            2L,
+            hardAnswerTwo.OtherPlayerCount);
     }
 
     // Test helpers
@@ -1271,7 +1576,8 @@ public class GameSessionServiceTests :
 
     private async Task<StartedGame> StartAsync(
         int targetCount = 10,
-        int challengeNumber = 1)
+        int challengeNumber = 1,
+        bool waitForStart = true)
     {
         var result = await WithServiceAsync(
             service => service.StartGameAsync(
@@ -1281,6 +1587,11 @@ public class GameSessionServiceTests :
                 CancellationToken.None));
 
         Assert.NotNull(result);
+
+        if (waitForStart)
+        {
+            _clock.SetUtcNow(result.StartedAt);
+        }
 
         return result;
     }

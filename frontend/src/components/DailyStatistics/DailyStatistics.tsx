@@ -6,10 +6,7 @@ import RankedAnswerList from '../RankedAnswerList/RankedAnswerList'
 import './DailyStatistics.css'
 
 interface DailyStatisticsProps {
-  prompt: string
   statistics: SessionStatisticsResponse
-  onBack: () => void
-  onClose: () => void
 }
 
 interface ModeSummaryProps {
@@ -46,19 +43,10 @@ function ModeSummary({
 }
 
 function DailyStatistics({
-  prompt,
-  statistics,
-  onBack,
-  onClose
+  statistics
 }: DailyStatisticsProps) {
   return (
     <div className="daily-statistics">
-      <p className="daily-statistics-description">
-        Daily #{statistics.challengeNumber}
-        {' · '}
-        {prompt}
-      </p>
-
       <section
         className="daily-statistics-summary"
         aria-label="Completion statistics"
@@ -84,24 +72,6 @@ function DailyStatistics({
           title="Least common answers"
           answers={statistics.rarestAnswers}
         />
-      </div>
-
-      <div className="daily-statistics-actions">
-        <button
-          type="button"
-          className="button button--secondary button--full-width button--pressable"
-          onClick={onBack}
-        >
-          Back to results
-        </button>
-
-        <button
-          type="button"
-          className="button button--primary button--full-width button--pressable"
-          onClick={onClose}
-        >
-          View answers
-        </button>
       </div>
     </div>
   )

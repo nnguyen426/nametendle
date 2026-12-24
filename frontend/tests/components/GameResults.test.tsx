@@ -3,7 +3,8 @@ import {
   act,
   fireEvent,
   render,
-  screen
+  screen,
+  within
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
@@ -13,6 +14,14 @@ import {
   it,
   vi
 } from 'vitest'
+import {
+  recordGameProgress,
+  refreshGameHistory
+} from '../../src/storage/gameHistoryStorage'
+
+import {
+  createSessionResponse
+} from '../fixtures/sessionFixtures'
 import GameResults from '../../src/components/GameResults/GameResults'
 import type Modal from '../../src/components/Modal/Modal'
 import { copyToClipboard } from '../../src/utils/copyToClipboard'
@@ -315,13 +324,13 @@ describe('GameResults', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'More statistics'
+        name: 'Compare Your Results'
       })
     ).toBeDisabled()
 
     expect(
       screen.getByRole('button', {
-        name: 'Share results'
+        name: 'Share Results'
       })
     ).toBeEnabled()
   })
@@ -345,13 +354,13 @@ describe('GameResults', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'More statistics'
+        name: 'Compare Your Results'
       })
     ).toBeDisabled()
 
     await user.click(
       screen.getByRole('button', {
-        name: 'Retry statistics'
+        name: 'Retry Statistics'
       })
     )
 
@@ -375,25 +384,25 @@ describe('GameResults', () => {
 
     expect(
       screen.queryByRole('button', {
-        name: 'Retry statistics'
+        name: 'Retry Statistics'
       })
     ).not.toBeInTheDocument()
   })
 
-  it('navigates between the results and detailed statistics views', async () => {
+  it('navigates between results and the tabbed statistics view', async () => {
     const user = userEvent.setup()
 
     renderResults()
 
     await user.click(
       screen.getByRole('button', {
-        name: 'More statistics'
+        name: 'Compare Your Results'
       })
     )
 
     expect(
       screen.getByRole('dialog', {
-        name: 'Daily statistics'
+        name: 'More statistics'
       })
     ).toBeInTheDocument()
 
@@ -402,20 +411,42 @@ describe('GameResults', () => {
     ).toBeInTheDocument()
 
     expect(
+      screen.getByRole('tab', {
+        name: 'Answer Times'
+      })
+    ).toHaveAttribute('aria-selected', 'true')
+
+    expect(
+      screen.getByText('Time per correct answer')
+    ).toBeInTheDocument()
+
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Most common answers'
+      })
+    ).not.toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('tab', {
+        name: 'Daily Stats'
+      })
+    )
+
+    expect(
       screen.getByRole('heading', {
         name: 'Most common answers'
       })
     ).toBeInTheDocument()
 
     expect(
-      screen.queryByRole('button', {
-        name: 'Share results'
+      screen.queryByRole('tab', {
+        name: 'Leaderboard'
       })
     ).not.toBeInTheDocument()
 
     await user.click(
       screen.getByRole('button', {
-        name: 'Back to results'
+        name: 'Back to Results'
       })
     )
 
@@ -427,9 +458,22 @@ describe('GameResults', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'Share results'
+        name: 'Share Results'
       })
     ).toBeEnabled()
+
+    // Reopening statistics should return to the first tab.
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Compare Your Results'
+      })
+    )
+
+    expect(
+      screen.getByRole('tab', {
+        name: 'Answer Times'
+      })  
+    ).toHaveAttribute('aria-selected', 'true')
   })
 
   it('requests closure when viewing answers', async () => {
@@ -439,7 +483,7 @@ describe('GameResults', () => {
 
     await user.click(
       screen.getByRole('button', {
-        name: 'View answers'
+        name: 'View Answers'
       })
     )
 
@@ -461,7 +505,7 @@ describe('GameResults', () => {
 
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Share results'
+        name: 'Share Results'
       })
     )
 
@@ -508,7 +552,7 @@ describe('GameResults', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'Share results'
+        name: 'Share Results'
       })
     ).toBeEnabled()
   })
@@ -524,7 +568,7 @@ describe('GameResults', () => {
 
     await user.click(
       screen.getByRole('button', {
-        name: 'Share results'
+        name: 'Share Results'
       })
     )
 
@@ -544,5 +588,32 @@ describe('GameResults', () => {
     ).toBeInTheDocument()
 
     expect(copyMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('updates the displayed streaks when game history changes', async () => {
+    renderResults()
+
+    const streaks = within(
+      screen.getByRole('region', {
+        name: 'Daily streaks'
+      })
+    )
+
+    expect(streaks.getAllByText('0')).toHaveLength(2)
+
+    await act(async () => {
+      const session = createSessionResponse(10)
+
+      await recordGameProgress(session, session)
+    })
+
+    expect(streaks.getAllByText('1')).toHaveLength(2)
+
+    await act(async () => {
+      await refreshGameHistory('2026-12-11')
+    })
+
+    expect(streaks.getByText('0')).toBeInTheDocument()
+    expect(streaks.getByText('1')).toBeInTheDocument()
   })
 })

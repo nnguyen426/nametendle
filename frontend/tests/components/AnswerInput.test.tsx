@@ -181,8 +181,10 @@ describe('AnswerInput', () => {
     ).toBeDisabled()
   })
 
-  it('makes the input read-only while submitting', () => {
-    renderInput({
+  it('keeps the input available while submitting', async () => {
+    const user = userEvent.setup()
+
+    const { onSubmit } = renderInput({
       value: 'Piano',
       isBusy: true
     })
@@ -190,10 +192,35 @@ describe('AnswerInput', () => {
     const input = screen.getByRole('textbox')
 
     expect(input).toBeEnabled()
-    expect(input).toHaveAttribute('readonly')
+    expect(input).not.toHaveAttribute('readonly')
 
     expect(input.closest('form'))
       .toHaveAttribute('aria-busy', 'true')
+
+    expect(
+      screen.getByRole('button', { name: 'Submit' })
+    ).toBeEnabled()
+
+    expect(
+      screen.getByRole('button', { name: 'Clear answer' })
+    ).toBeEnabled()
+
+    await user.type(input, '{Enter}')
+
+    expect(onSubmit).toHaveBeenCalledOnce()
+  })
+
+  it('disables submission without disabling typing when the queue is full', () => {
+    renderInput({
+      value: 'Piano',
+      isBusy: true,
+      submitDisabled: true
+    })
+
+    const input = screen.getByRole('textbox')
+
+    expect(input).toBeEnabled()
+    expect(input).not.toHaveAttribute('readonly')
 
     expect(
       screen.getByRole('button', { name: 'Submit' })
@@ -201,14 +228,19 @@ describe('AnswerInput', () => {
 
     expect(
       screen.getByRole('button', { name: 'Clear answer' })
-    ).toBeDisabled()
+    ).toBeEnabled()
   })
 
   it.each([
     { value: '', disabled: false, isBusy: false },
     { value: '   ', disabled: false, isBusy: false },
     { value: 'Piano', disabled: true, isBusy: false },
-    { value: 'Piano', disabled: false, isBusy: true }
+    {
+      value: 'Piano',
+      disabled: false,
+      isBusy: true,
+      submitDisabled: true
+    }
   ])(
     'guards against invalid form submissions (%j)',
     overrides => {
