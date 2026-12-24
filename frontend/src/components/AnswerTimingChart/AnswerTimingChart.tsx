@@ -53,7 +53,7 @@ function AnswerTimingChart({
       aria-label="Answer timing comparison"
     >
       <figcaption className="answer-timing-title">
-        Time per correct answer
+        Time per Correct Answer
       </figcaption>
 
       {!hasPersonalData && !hasAverageData ? (

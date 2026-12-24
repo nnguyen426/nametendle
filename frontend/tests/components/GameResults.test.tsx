@@ -417,7 +417,7 @@ describe('GameResults', () => {
     ).toHaveAttribute('aria-selected', 'true')
 
     expect(
-      screen.getByText('Time per correct answer')
+      screen.getByText('Time per Correct Answer')
     ).toBeInTheDocument()
 
     expect(
